@@ -60,7 +60,6 @@ func TestDeclaredDataReplayAndRevisionFencing(t *testing.T) {
 	}
 	decodeTest(t, call("POST", "/agent/session", `{"instanceId":"reporter","bootId":"run"}`, created.Credential.Token, 201), &worker)
 	path := "/strategies/" + created.Strategy.ID
-	call("PUT", "/admin"+path+"/executor", `{"instanceId":"reporter"}`, "", 204)
 	registry := `{"revision":0,"capabilities":[
 	  {"id":"latency","kind":"metric","title":"Latency","value_type":"decimal","history":true,"unit":"ms","presentation":{"suggested":true,"surface":["strategy"]}},
 	  {"id":"broker","kind":"state","title":"Broker","value_type":"boolean","history":true,"group":"health","stale_after_seconds":2,"alert_suggestion":{"type":"stale"}},
@@ -71,10 +70,13 @@ func TestDeclaredDataReplayAndRevisionFencing(t *testing.T) {
 	]}`
 	var observer struct{ Session string }
 	decodeTest(t, call("POST", "/agent/session", `{"instanceId":"analytics","bootId":"analytics-boot"}`, created.Credential.Token, 201), &observer)
-	call("PUT", "/agent/capabilities", `{"revision":0,"capabilities":[{"id":"mine","kind":"state","value_type":"boolean","title":"Mine"}]}`, observer.Session, 403)
 
 	call("PUT", "/agent/capabilities", registry, worker.Session, 200)
 	call("PUT", "/agent/capabilities", registry, worker.Session, 200)
+	const observerRegistry = `{"revision":1,"capabilities":[{"id":"broker","kind":"state","title":"Broker","value_type":"boolean","history":true,"group":"health"}]}`
+	if conflict := call("PUT", "/agent/capabilities", observerRegistry, observer.Session, 409); !strings.Contains(conflict.Body.String(), `"registry_in_use"`) {
+		t.Fatal(conflict.Body)
+	}
 	now := time.Now().UnixMilli()
 	state := fmt.Sprintf(`{"revision":1,"states":[{"id":"broker","value":false,"observedAt":%d},{"id":"limit","value":"2","observedAt":%d},{"id":"apply","value":null,"observedAt":%d}]}`, now-3500, now-3500, now)
 	call("PUT", "/agent/state", state, worker.Session, 200)
@@ -201,7 +203,7 @@ func TestDeclaredDataReplayAndRevisionFencing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	call("PUT", "/agent/capabilities", string(body), observer.Session, 403)
+	call("PUT", "/agent/capabilities", string(body), observer.Session, 409)
 	call("PUT", "/agent/capabilities", string(body), worker.Session, 200)
 	if got := call("GET", path+"/capabilities", "", "", 200); !strings.Contains(got.Body.String(), `"value":false`) {
 		t.Fatalf("unrelated registry edit removed state: %s", got.Body)
@@ -241,10 +243,27 @@ func TestDeclaredDataReplayAndRevisionFencing(t *testing.T) {
 	if history := call("GET", path+"/capabilities/latency/history", "", "", 200); !strings.Contains(history.Body.String(), `"value":"1.001"`) {
 		t.Fatal(history.Body)
 	}
-	if _, err := stores.Control.Write.ExecContext(t.Context(), "UPDATE agent_instances SET last_seen=0"); err != nil {
+	// Give the original owner a fresh observation and verify that a takeover
+	// starts a new revision with no actual state inherited from the old process.
+	call("PUT", "/agent/capabilities", strings.Replace(observerRegistry, `"revision":1`, `"revision":4`, 1), worker.Session, 200)
+	oldState := fmt.Sprintf(`{"revision":5,"states":[{"id":"broker","value":true,"observedAt":%d}]}`, now)
+	call("PUT", "/agent/state", oldState, worker.Session, 200)
+	if _, err := stores.Control.Write.ExecContext(t.Context(), "UPDATE agent_instances SET last_seen=0 WHERE instance_id='reporter'"); err != nil {
 		t.Fatal(err)
 	}
 	if got := call("GET", path+"/capabilities", "", "", 200); !strings.Contains(got.Body.String(), `"status":"offline"`) {
 		t.Fatal(got.Body)
 	}
+	if takeover := call("PUT", "/agent/capabilities", strings.Replace(observerRegistry, `"revision":1`, `"revision":5`, 1), observer.Session, 200); !strings.Contains(takeover.Body.String(), `"revision":6`) {
+		t.Fatal(takeover.Body)
+	}
+	if got := call("GET", path+"/capabilities", "", "", 200); strings.Contains(got.Body.String(), `"actual"`) {
+		t.Fatalf("replacement publisher inherited prior actual state: %s", got.Body)
+	}
+	newState := strings.Replace(oldState, `"revision":5`, `"revision":6`, 1)
+	call("PUT", "/agent/state", newState, worker.Session, 409)
+	call("PUT", "/agent/state", newState, observer.Session, 200)
+	declared := fmt.Sprintf(`{"revision":6,"records":[{"id":"broker-next","capabilityId":"broker","observedAt":%d,"value":true}]}`, now)
+	call("POST", "/agent/reports", declared, worker.Session, 409)
+	call("POST", "/agent/reports", declared, observer.Session, 200)
 }

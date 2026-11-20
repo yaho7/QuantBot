@@ -252,13 +252,12 @@ type Setting struct {
 }
 
 type Strategy struct {
-	ID               string
-	Name             string
-	GroupName        string
-	Mode             string
-	CreatedAt        int64
-	ArchivedAt       sql.NullInt64
-	ExecutorInstance sql.NullString
+	ID         string
+	Name       string
+	GroupName  string
+	Mode       string
+	CreatedAt  int64
+	ArchivedAt sql.NullInt64
 }
 
 type ThemeRevision struct {

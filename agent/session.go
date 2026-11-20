@@ -70,9 +70,11 @@ func (c *Client) connect(ctx context.Context, previous *Session) (*Session, erro
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	err := c.call(ctx, "POST", "/session", c.token, "", map[string]string{
-		"instanceId": c.instanceID, "bootId": c.bootID,
-	}, &identity)
+	input := struct {
+		BootID     string `json:"bootId"`
+		InstanceID string `json:"instanceId,omitempty"`
+	}{BootID: c.bootID, InstanceID: c.instanceID}
+	err := c.call(ctx, "POST", "/session", c.token, "", input, &identity)
 	if err != nil {
 		return nil, err
 	}

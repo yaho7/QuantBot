@@ -14,6 +14,7 @@
     "/api/agent/session": {
       "post": {
         "summary": "Open an Agent session",
+        "description": "Send a new bootId for each process start and reuse it for session renewal. QuantBot derives the stable identity from the Agent Token when the optional instanceId is omitted.",
         "requestBody": {
           "required": true,
           "content": {
@@ -50,6 +51,7 @@
     "/api/agent/capabilities": {
       "put": {
         "summary": "Register a complete capability revision",
+        "description": "Call directly after opening a session with control scope. Use the revision returned by the session endpoint. A successful registration records the publishing instance and boot.",
         "requestBody": {
           "required": true,
           "content": {
@@ -63,6 +65,9 @@
         "responses": {
           "200": {
             "description": "Accepted"
+          },
+          "409": {
+            "description": "An online publisher already owns the registry (registry_in_use), or the submitted revision is stale"
           },
           "default": {
             "description": "See AGENT_PROTOCOL.md for error and retry behavior"

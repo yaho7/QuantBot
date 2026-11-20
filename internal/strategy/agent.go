@@ -15,6 +15,7 @@ import (
 )
 
 const sessionOverlap = 60 * time.Second
+const automaticInstancePrefix = "agent-auto-"
 
 func SessionRenewalLead(ttl time.Duration) time.Duration {
 	return min(10*time.Minute, ttl/2)
@@ -90,9 +91,12 @@ func authorizeDigest(ctx context.Context, q *controldb.Queries, key string, scop
 		return Agent{}, errScope
 	}
 
+	// Existing clients use executor to decide whether to publish at startup.
+	// Command grants separately require the current registry and its exact boot.
+	eligibleExecutor := row.ExecutorInstance.String == row.InstanceID || !row.ExecutorInstance.Valid && row.Scopes&ControlScope != 0
 	return Agent{
 		StrategyID: row.StrategyID, InstanceID: row.InstanceID, BootID: row.BootID, TokenID: row.TokenID,
-		ExpiresAt: row.ExpiresAt, Executor: row.ExecutorInstance.String == row.InstanceID && row.Scopes&CommandScope != 0,
+		ExpiresAt: row.ExpiresAt, Executor: eligibleExecutor && row.Scopes&CommandScope != 0,
 		LastSeen: row.LastSeen,
 	}, nil
 }
@@ -107,8 +111,8 @@ func bearer(header, prefix string) string {
 
 func (s *Service) connect(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		InstanceID string `json:"instanceId"`
-		BootID     string `json:"bootId"`
+		InstanceID *string `json:"instanceId"`
+		BootID     string  `json:"bootId"`
 	}
 	raw := bearer(r.Header.Get("Authorization"), "qbt_")
 	if raw == "" {
@@ -118,8 +122,9 @@ func (s *Service) connect(w http.ResponseWriter, r *http.Request) {
 	if !httpapi.ReadJSON(w, r, &input, 4096) {
 		return
 	}
-	if !idPattern.MatchString(input.InstanceID) || !idPattern.MatchString(input.BootID) {
-		httpapi.Error(w, http.StatusBadRequest, "invalid_identity", "Provide a stable instance ID and a unique process boot ID")
+	if !idPattern.MatchString(input.BootID) || input.InstanceID != nil &&
+		(!idPattern.MatchString(*input.InstanceID) || strings.HasPrefix(*input.InstanceID, automaticInstancePrefix)) {
+		httpapi.Error(w, http.StatusBadRequest, "invalid_identity", "Provide a unique process boot ID and, optionally, a valid instance ID")
 		return
 	}
 	ctx := r.Context()
@@ -140,31 +145,19 @@ func (s *Service) connect(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if s.sandbox {
-			row, err := q.GetStrategy(ctx, token.StrategyID)
-			if err != nil {
-				return err
-			}
-			if row.ExecutorInstance.Valid && row.ExecutorInstance.String != input.InstanceID {
-				return errConflict
-			}
+		instanceID := automaticInstancePrefix + token.ID
+		if input.InstanceID != nil {
+			instanceID = *input.InstanceID
 		}
-		if err := registerBoot(ctx, q, token.StrategyID, input.InstanceID, input.BootID, now.Unix()); err != nil {
+		if err := s.registerBoot(ctx, q, token.StrategyID, instanceID, input.BootID, now.Unix()); err != nil {
 			return err
-		}
-		if s.sandbox {
-			if err := changed(q.SelectExecutor(ctx, controldb.SelectExecutorParams{
-				StrategyID: token.StrategyID, InstanceID: sql.NullString{String: input.InstanceID, Valid: true},
-			})); err != nil {
-				return err
-			}
 		}
 		if token.ExpiresAt.Valid {
 			expiry = min(expiry, token.ExpiresAt.Int64)
 		}
 		sessionDigest := digest(session)
 		if err := q.UpsertAgentSession(ctx, controldb.UpsertAgentSessionParams{
-			Digest: sessionDigest, StrategyID: token.StrategyID, InstanceID: input.InstanceID,
+			Digest: sessionDigest, StrategyID: token.StrategyID, InstanceID: instanceID,
 			BootID: input.BootID, TokenID: token.ID, ExpiresAt: expiry, OverlapUntil: now.Add(sessionOverlap).Unix(),
 		}); err != nil {
 			return err
@@ -227,7 +220,7 @@ func validateToken(archived, revoked, expires sql.NullInt64, now int64) error {
 	}
 }
 
-func registerBoot(ctx context.Context, q *controldb.Queries, strategyID, instanceID, bootID string, now int64) error {
+func (s *Service) registerBoot(ctx context.Context, q *controldb.Queries, strategyID, instanceID, bootID string, now int64) error {
 	key := controldb.GetAgentInstanceParams{StrategyID: strategyID, InstanceID: instanceID}
 	previous, err := q.GetAgentInstance(ctx, key)
 	first := errors.Is(err, sql.ErrNoRows)
@@ -238,6 +231,9 @@ func registerBoot(ctx context.Context, q *controldb.Queries, strategyID, instanc
 		count, err := q.CountAgentInstances(ctx, strategyID)
 		if err != nil {
 			return err
+		}
+		if s.sandbox && count != 0 {
+			return errConflict
 		}
 		if count >= 256 {
 			return errInstanceLimit

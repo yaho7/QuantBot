@@ -7,11 +7,12 @@ selection, separate machine identifier, or extra credential.
 
 Hosts are grouped by `host_name` after trimming and comparing without regard to
 case. The newest observation supplies the current figures. Use different system
-host names if you want a Mac and VPS listed separately. Each process is still
-identified by its authenticated strategy, instance and boot. Concurrent instances
-of one strategy use distinct `instanceId` values; opening a new boot with the same
-instance ID is how a process can move to another host. Host reporting does not
-affect the Executor assignment or trading commands.
+host names if you want a Mac and VPS listed separately. QuantBot derives each
+Agent’s identity from its Token by default and tracks each process start with a
+boot ID. Use separate Tokens for processes that run concurrently. To move a
+process to another host, use the same Token and a new boot ID. Capability
+registration and control state determine which process receives its strategy’s
+remote commands.
 
 ## Report one batch
 

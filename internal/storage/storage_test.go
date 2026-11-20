@@ -89,3 +89,36 @@ func TestRejectsNewerSchema(t *testing.T) {
 		t.Fatalf("unsupported version was changed: %d, %v", version, err)
 	}
 }
+
+func TestControlRegistrationUpgradeRequiresRepublishWhenUnbound(t *testing.T) {
+	ctx, dir := t.Context(), t.TempDir()
+	stores, err := storage.Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = stores.Control.Write.ExecContext(ctx, `
+		ALTER TABLE strategies ADD COLUMN executor_instance TEXT;
+		INSERT INTO strategies (id,name,group_name,mode,created_at,executor_instance) VALUES
+			('assigned','Assigned','','paper',1,'worker'),
+			('unbound','Unbound','','paper',1,NULL),
+			('moved','Moved','','paper',1,'other');
+		INSERT INTO control_registries (strategy_id,revision,instance_id,boot_id,updated_at) VALUES
+			('assigned',3,'worker','boot',1), ('unbound',3,'worker','boot',1), ('moved',3,'worker','boot',1);
+		PRAGMA user_version = 18;
+	`)
+	closeErr := stores.Close()
+	if err != nil || closeErr != nil {
+		t.Fatalf("prepare legacy schema: %v, %v", err, closeErr)
+	}
+	stores, err = storage.Open(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stores.Close()
+	for id, boot := range map[string]string{"assigned": "boot", "unbound": "", "moved": ""} {
+		registry, err := controldb.New(stores.Control.Read).GetControlRegistry(ctx, id)
+		if err != nil || registry.Revision != 3 || registry.BootID != boot {
+			t.Fatalf("unexpected registry for %s: %+v, %v", id, registry, err)
+		}
+	}
+}

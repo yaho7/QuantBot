@@ -37,11 +37,13 @@ def load_config():
     token, instance = config.get("token"), config.get("instance_name")
     if token is None:
         token = config.get("secret")
+    if instance is None:
+        instance = ""
     heartbeat = config.get("heartbeat_seconds", 3)
     if not isinstance(token, str) or not re.fullmatch(r"qbt_[A-Za-z0-9_-]+", token):
         raise SystemExit("Paste the Agent Token into token in quantbot.json")
-    if not isinstance(instance, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,95}", instance):
-        raise SystemExit("Set a stable instance_name in quantbot.json")
+    if not isinstance(instance, str) or (instance and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,95}", instance)):
+        raise SystemExit("instance_name must be a stable instance ID when set in quantbot.json")
     if type(heartbeat) is not int or not 1 <= heartbeat <= 15:
         raise SystemExit("heartbeat_seconds must be an integer from 1 to 15")
     if config.get("disconnect_policy", "continue") != "continue":
@@ -71,7 +73,9 @@ def main():
         with opener.open(request, timeout=8) as response:
             return json.load(response)
 
-    identity = {"instanceId": instance, "bootId": boot}
+    identity = {"bootId": boot}
+    if instance:
+        identity["instanceId"] = instance
 
     def connect():
         result = call("POST", "/session", token, identity)
@@ -109,12 +113,6 @@ def main():
             return call(method, path, session["session"], payload, key)
     capabilities = json.loads(Path(__file__).with_name("capabilities.json").read_text())
 
-    for _ in range(1 + 120 // heartbeat):
-        if agent("PUT", "/heartbeat")["executor"]:
-            break
-        time.sleep(heartbeat)
-    else:
-        raise SystemExit(f"Assign {instance} as the paper executor")
     if control:
         capabilities.append({
             "id": "demo-refresh", "kind": "action", "title": "Refresh demo state",
@@ -125,6 +123,9 @@ def main():
     revision = agent("PUT", "/capabilities", {
         "revision": session["revision"], "capabilities": capabilities,
     })["revision"]
+    presence = agent("PUT", "/heartbeat")
+    if control and not presence["executor"]:
+        raise SystemExit("The Agent session cannot execute commands for these capabilities")
 
     def send_state(at):
         states = [{"id": "broker", "value": True, "observedAt": at}]

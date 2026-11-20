@@ -59,7 +59,7 @@ QB_DATA_DIR=/path/to/restored-data quantbot restore /path/to/backup.zip
 QB_DATA_DIR=/path/to/restored-data quantbot doctor
 ```
 
-Restore requires a new destination directory. It checks SQLite integrity and the encryption key before publishing the restored data. It expires queued commands, marks interrupted executions unknown and revokes restored Agent credentials and sessions. Sign in again, reconcile unknown commands, and issue fresh Agent credentials before assigning executors.
+Restore requires a new destination directory. It checks SQLite integrity and the encryption key before publishing the restored data. It expires queued commands, marks interrupted executions unknown and revokes restored Agent credentials and sessions. Sign in again, reconcile unknown commands, and issue fresh Agent credentials. Reconnected Agents publish their controls and report fresh state.
 
 Run `quantbot doctor` with the service configuration to inspect directory permissions, database integrity, WAL mode, the encryption key, the configured theme and local readiness. Configuration or storage errors produce a nonzero exit code. Use `quantbot health` for a readiness probe.
 

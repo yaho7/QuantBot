@@ -21,12 +21,12 @@ test("Lyra is an optional isolated package and Classical stays the default", asy
   const headers = { Origin: origin, "X-CSRF-Token": (await session.json()).csrf };
   expect((await (await request.get("/api/theme")).json()).id).toBe("classical");
   const created = await request.post("/api/admin/strategies", { headers, data: { name: "跨期价差", group: "期货", mode: "paper" } });
-  const { strategy, credential } = await created.json();
+  const { credential } = await created.json();
   expect((await request.post("/api/admin/strategies", { headers, data: { name: "低波动轮动", group: "股票", mode: "paper" } })).ok()).toBeTruthy();
   const agent = await request.post("/api/agent/session", { headers: { Authorization: "Bearer " + credential.token }, data: { instanceId: "theme-worker", bootId: "theme-boot" } });
   const agentHeaders = { Authorization: "Bearer " + (await agent.json()).session };
-  await request.put("/api/admin/strategies/" + strategy.id + "/executor", { headers, data: { instanceId: "theme-worker" } });
   const register = await request.put("/api/agent/capabilities", { headers: agentHeaders, data: { revision: 0, capabilities: [{ id: "refresh", kind: "action", value_type: "null", title: "刷新模拟状态", writable: true, confirm: true }] } });
+  await expect(register).toBeOK();
   const revision = (await register.json()).revision;
   const now = Date.now();
   await request.put("/api/agent/state", { headers: agentHeaders, data: { revision, states: [{ id: "refresh", value: null, available: true, observedAt: now }] } });

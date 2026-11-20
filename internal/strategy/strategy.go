@@ -81,7 +81,6 @@ func (s *Service) RegisterBrowser(r chi.Router) {
 	r.Get("/admin/strategies/{id}", s.detail)
 	r.Put("/admin/strategies/{id}", s.update)
 	r.Delete("/admin/strategies/{id}", s.archive)
-	r.Put("/admin/strategies/{id}/executor", s.executor)
 	r.Get("/admin/strategies/{id}/tokens", s.tokens)
 	r.Post("/admin/strategies/{id}/tokens", s.issueToken)
 	r.Put("/admin/strategies/{id}/tokens/{token}", s.updateTokenScopes)
@@ -108,12 +107,16 @@ func (s *Service) list(includeArchived bool) http.HandlerFunc {
 		}
 		items := make([]strategyView, 0, len(rows))
 		for _, row := range rows {
-			items = append(items, strategyView{
+			view := strategyView{
 				ID: row.ID, Name: row.Name, Group: row.GroupName, Mode: row.Mode,
 				CreatedAt: row.CreatedAt, ArchivedAt: nullableInt(row.ArchivedAt),
-				ExecutorInstance: row.ExecutorInstance.String, Online: !row.ArchivedAt.Valid && online(row.LastSeen),
+				Online:   !row.ArchivedAt.Valid && online(row.LastSeen),
 				LastSeen: row.LastSeen,
-			})
+			}
+			if !row.ArchivedAt.Valid {
+				view.ExecutorInstance = row.ExecutorInstance.String
+			}
+			items = append(items, view)
 		}
 		httpapi.JSON(w, http.StatusOK, items)
 	}
@@ -154,7 +157,17 @@ func (s *Service) detail(w http.ResponseWriter, r *http.Request) {
 	}
 	view := strategyView{
 		ID: row.ID, Name: row.Name, Group: row.GroupName, Mode: row.Mode,
-		CreatedAt: row.CreatedAt, ArchivedAt: nullableInt(row.ArchivedAt), ExecutorInstance: row.ExecutorInstance.String,
+		CreatedAt: row.CreatedAt, ArchivedAt: nullableInt(row.ArchivedAt),
+	}
+	if !row.ArchivedAt.Valid {
+		registry, err := q.GetControlRegistry(ctx, id)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			httpError(w, err)
+			return
+		}
+		if registry.BootID != "" {
+			view.ExecutorInstance = registry.InstanceID
+		}
 	}
 	instances := make([]instanceView, 0, len(rows))
 	for _, instance := range rows {
@@ -245,26 +258,6 @@ func (s *Service) archive(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return q.RevokeStrategyTokens(ctx, controldb.RevokeStrategyTokensParams{StrategyID: id, RevokedAt: now})
-	})
-}
-
-func (s *Service) executor(w http.ResponseWriter, r *http.Request) {
-	var input struct {
-		InstanceID *string `json:"instanceId"`
-	}
-	if !httpapi.ReadJSON(w, r, &input, 4096) {
-		return
-	}
-	var instance sql.NullString
-	if input.InstanceID != nil {
-		if !idPattern.MatchString(*input.InstanceID) {
-			httpapi.Error(w, http.StatusBadRequest, "invalid_instance", "Invalid instance ID")
-			return
-		}
-		instance = sql.NullString{String: *input.InstanceID, Valid: true}
-	}
-	s.change(w, r, "strategy.executor_changed", func(ctx context.Context, q *controldb.Queries, id string) error {
-		return changed(q.SelectExecutor(ctx, controldb.SelectExecutorParams{StrategyID: id, InstanceID: instance}))
 	})
 }
 

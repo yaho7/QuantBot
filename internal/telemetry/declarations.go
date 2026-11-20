@@ -60,10 +60,6 @@ type declaredWrite struct {
 
 func (s *Service) declared(w http.ResponseWriter, r *http.Request, agent strategy.Agent, revision int64, records []json.RawMessage, kind string) {
 	ctx := r.Context()
-	if !agent.Executor {
-		httpapi.Error(w, http.StatusForbidden, "executor_required", "Designated executor required for declared observations")
-		return
-	}
 	now := time.Now()
 	q := controldb.New(s.stores.Control.Read)
 	registry, err := q.GetControlRegistry(ctx, agent.StrategyID)

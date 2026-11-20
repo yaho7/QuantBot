@@ -71,8 +71,8 @@ func loadConfig() (localConfig, error) {
 	if !regexp.MustCompile("^qbt_[A-Za-z0-9_-]+$").MatchString(cfg.Token) {
 		return cfg, errors.New("paste the Agent Token into token in quantbot.json")
 	}
-	if !regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$").MatchString(cfg.Instance) {
-		return cfg, errors.New("set a stable instance_name in quantbot.json")
+	if cfg.Instance != "" && !regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$").MatchString(cfg.Instance) {
+		return cfg, errors.New("instance_name must be a stable instance ID when set in quantbot.json")
 	}
 	if cfg.Heartbeat < 1 || cfg.Heartbeat > 15 {
 		return cfg, errors.New("heartbeat_seconds must be an integer from 1 to 15")
@@ -110,26 +110,6 @@ func run(control bool) error {
 	if err := json.Unmarshal(fixture, &capabilities); err != nil {
 		return err
 	}
-	var heartbeat struct{ Executor bool }
-	if err := request("PUT", "/heartbeat", nil, &heartbeat); err != nil {
-		return err
-	}
-	interval := time.Duration(cfg.Heartbeat) * time.Second
-	for attempt := 1; !heartbeat.Executor && attempt*cfg.Heartbeat <= 120; attempt++ {
-		time.Sleep(interval)
-		if err := request("PUT", "/heartbeat", nil, &heartbeat); err != nil {
-			return err
-		}
-	}
-	if !heartbeat.Executor {
-		return fmt.Errorf("assign %s as the paper executor", cfg.Instance)
-	}
-	background := make(chan error, 1)
-	go func() { background <- client.RunWithHeartbeat(ctx, interval) }()
-	defer func() {
-		cancel()
-		<-background
-	}()
 	if control {
 		capabilities = append(capabilities, json.RawMessage(`{
 			"id":"demo-refresh","kind":"action","title":"Refresh demo state","value_type":"null",
@@ -142,6 +122,20 @@ func run(control bool) error {
 	}, &registry); err != nil {
 		return err
 	}
+	var heartbeat struct{ Executor bool }
+	if err := request("PUT", "/heartbeat", nil, &heartbeat); err != nil {
+		return err
+	}
+	if control && !heartbeat.Executor {
+		return errors.New("the Agent session cannot execute commands for these capabilities")
+	}
+	interval := time.Duration(cfg.Heartbeat) * time.Second
+	background := make(chan error, 1)
+	go func() { background <- client.RunWithHeartbeat(ctx, interval) }()
+	defer func() {
+		cancel()
+		<-background
+	}()
 
 	sendState := func(at int64) error {
 		states := []map[string]any{{"id": "broker", "value": true, "observedAt": at}}

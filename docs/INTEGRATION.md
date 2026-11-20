@@ -21,8 +21,8 @@ expiry, a ready-to-save JSON configuration, and protocol links. Save it as
 Agent routes. Use simulated strategy and broker operations. Sandbox state and credentials are separate from
 production.
 
-The first connected instance becomes the Sandbox executor. Register a simulated
-no-input button and publish its availability. The server automatically queues a single test command.
+Connect one Agent to the Sandbox. Register a simulated no-input button and
+publish its availability. The server automatically queues a single test command.
 The checklist verifies session, heartbeat, capabilities, state, reports, events,
 resources, polling, claim and a successful result. Afterward, use the production
 prompt and Token to connect the actual strategy.
@@ -43,7 +43,6 @@ Save [`examples/v3/quantbot.example.json`](../examples/v3/quantbot.example.json)
   "endpoint": "https://quantbot.example.com/api/agent",
   "key": "",
   "token": "",
-  "instance_name": "paper-example-001",
   "strategy_id": "",
   "heartbeat_seconds": 3,
   "disconnect_policy": "continue"
@@ -54,11 +53,10 @@ Save [`examples/v3/quantbot.example.json`](../examples/v3/quantbot.example.json)
   A complete Agent or Sandbox endpoint is used as written.
 - `key` stores the optional credential ID. `token` holds the required Agent Token
   used as Bearer for the session exchange. Keep the returned session in memory.
-- `instance_name`: stable process identity mapped to `instanceId`. Give concurrently
-  running instances different names. `strategy_id`: optional check against the
-  session's strategy ID; leave it empty for the shared Sandbox.
+- `strategy_id` optionally checks the strategy ID from the session. Leave it
+  empty for the shared Sandbox.
 - `heartbeat_seconds` defaults to 3. The examples accept intervals from 1 to 15
-  seconds. The server marks an instance offline after 45 seconds without a heartbeat.
+  seconds. The server marks the Agent offline after 45 seconds without a heartbeat.
 - `disconnect_policy: "continue"`: the strategy keeps its local logic, risk
   checks and exits running while disconnected. Remote control waits for a
   valid session. The demos do not connect to a broker.
@@ -82,10 +80,10 @@ go run ./examples/v3
 bash examples/v3/report.sh
 ```
 
-After connecting, select the instance as Executor in
-**Administration → Strategies → API → Executor**. Each example registers
-capabilities, updates state, and sends a report and an event. The shell example
-uses curl, jq and OpenSSL; the Node.js example uses the built-in Fetch API.
+Each example connects and registers capabilities immediately with the session's
+revision and `control` scope. It then publishes actual state, a report and an
+event. The shell example uses curl, jq and OpenSSL. The Node.js example uses
+the built-in Fetch API.
 
 For the simulated **Refresh demo state** command, add `--demo-control` to any
 example command, then trigger the action from the paper strategy or from the
@@ -96,25 +94,29 @@ show idempotent receipt handling. Run one example at a time per strategy.
 
 ```text
 Integrate this trading program with QuantBot using a local quantbot.json file.
-Read endpoint, key, token, and instance_name at startup. Use token as the Bearer
+Read endpoint, key and token at startup. Use token as the Bearer
 credential and keep key as a credential ID for reference. Use a plain URL for endpoint.
 Add quantbot.json to .gitignore. Preserve the strategy's local operation on disconnect.
 Read /api/agent/schemas/agent.json and /api/agent/schemas/report.json on that host.
 Use the existing HTTP client and startup lifecycle with bounded I/O and retries.
 
-Use POST /api/agent/session with a stable instanceId and a new bootId per process.
+Generate a new bootId per process start and send it as the only field in
+POST /api/agent/session. QuantBot derives the stable Agent identity from the Token.
 Use its short-lived session Bearer and PUT /api/agent/heartbeat every 3 seconds by default.
 The offline threshold is 45 seconds. Use renewAt to renew in the background,
 normally ten minutes before the one-hour session expires. Use the original
-Agent token, same instanceId and same bootId. Serialize refreshes, then atomically
+Agent Token and bootId. Serialize refreshes, then atomically
 replace the session. Use exponential backoff and jitter for transient failures.
 Handle session_expired by refreshing once or using a newer stored session.
 Treat Agent token revocation, expiration, archive and scope errors separately.
 Keep heartbeats, renewal and command execution independent.
-Use PUT /api/agent/capabilities at startup and when the declaration changes.
-Only the designated executor can publish the strategy registry. Declare real metrics, states,
-parameters, actions, resources and events. Use
-presentation only for display suggestions. Use health for health-state grouping.
+Use PUT /api/agent/capabilities directly after opening a session with control scope
+and when the declaration changes. Start with the revision from the session and use
+the committed revision for subsequent writes. An online process with control scope
+maintains the strategy registry after publishing. If registration returns
+registry_in_use, other processes can keep sending standard telemetry with report scope.
+Declare real metrics, states, parameters, actions, resources and events. Use
+presentation for display suggestions and health for health-state grouping.
 Send actual values via PUT /api/agent/state, historical points via
 POST /api/agent/reports, events via POST /api/agent/events and resource batches via
 PUT /api/agent/resources/{type}. Use mode snapshot only for the full collection,
@@ -123,7 +125,7 @@ Idempotency-Key. Use epoch milliseconds for observation time.
 Reuse record IDs, observation times and contents on retry. Include explicit
 association IDs only when present in the source system.
 
-For the designated executor, use GET /api/agent/commands and
+For the current publishing process with command scope, use GET /api/agent/commands and
 POST /api/agent/commands/{id}/claim using a durable Idempotency-Key. On a lost
 response, reuse the key and reconcile on claim_reconciliation_required. Require the unique permit, a valid deadline,
 and local safety checks before invoking the actual strategy or broker operation.
@@ -142,7 +144,7 @@ A Go strategy can embed the [session client](../agent/session.go) using its exis
 See [host performance](HOST_PERFORMANCE.md) to discover Mac and VPS hosts directly from reports,
 send measured CPU/memory/disk data, and estimate remaining capacity. Use
 independent schedules. If the same strategy runs on both machines simultaneously,
-set a distinct stable `instance_name` in each machine’s local `quantbot.json`.
+use a separate Agent Token on each machine.
 
 The Sandbox automatically queues one simulated action after an available action
 control is registered and its state is reported. The Agent polls, claims and

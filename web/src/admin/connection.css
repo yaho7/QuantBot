@@ -36,9 +36,6 @@
   font-size: 13px;
 }
 .connection-details summary { padding-block: 11px 3px; color: var(--muted-foreground); cursor: pointer; }
-.connection-detail-body { display: grid; gap: 8px; margin-top: 8px; }
-.connection-detail-body form, .sandbox-command { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.connection-detail-body select, .sandbox-command select { width: 100%; }
 .connection-footer {
   display: flex;
   justify-content: space-between;
@@ -81,7 +78,4 @@
   .connection-field { grid-template-columns: minmax(0, 1fr) auto; }
   .connection-footer { align-items: stretch; }
   .connection-footer button { width: 100%; min-height: 44px; order: -1; }
-}
-@media (max-width: 360px) {
-  .connection-detail-body form, .sandbox-command { grid-template-columns: minmax(0, 1fr); }
 }

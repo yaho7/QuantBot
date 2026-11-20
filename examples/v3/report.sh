@@ -21,7 +21,10 @@ endpoint="$(read_config '
 token="$(read_config '
   (if .token == null then .secret else .token end) | strings | select(test("^qbt_[A-Za-z0-9_-]+$"))
 ' 'Paste the Agent Token into token in quantbot.json')"
-instance="$(read_config '.instance_name | strings | select(test("^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$"))' 'Set a stable instance_name in quantbot.json')"
+instance="$(read_config '
+  (if .instance_name == null then "" else .instance_name end) |
+  strings | select(. == "" or test("^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$"))
+' 'instance_name must be a stable instance ID when set in quantbot.json')"
 strategy="$(read_config '(.strategy_id // "") | strings' 'strategy_id must be a string')"
 interval="$(read_config '
   (if has("heartbeat_seconds") then .heartbeat_seconds else 3 end) |
@@ -49,7 +52,9 @@ call() {
   fi
 }
 
-identity="$(jq -nc --arg instance "$instance" --arg boot "$boot" '{instanceId:$instance,bootId:$boot}')"
+identity="$(jq -nc --arg instance "$instance" --arg boot "$boot" '
+  {bootId:$boot} | if $instance == "" then . else . + {instanceId:$instance} end
+')"
 connect() {
   call POST /session "$token" --json "$identity" || return
   if [[ -n "$strategy" && "$(jq -r '.strategyId // empty' <<<"$result")" != "$strategy" ]]; then
@@ -83,15 +88,6 @@ agent() {
   renew && call "$method" "$path" "$bearer" "$@"
 }
 
-for ((elapsed=0; ; elapsed+=interval)); do
-  agent PUT /heartbeat
-  if jq -e .executor <<<"$result" >/dev/null; then break; fi
-  if ((elapsed + interval > 120)); then
-    printf 'Assign %s as the paper executor\n' "$instance" >&2
-    exit 1
-  fi
-  sleep "$interval"
-done
 if [[ "$control" == 1 ]]; then
   capabilities="$(jq -c '. + [{
     id:"demo-refresh",kind:"action",title:"Refresh demo state",value_type:"null",
@@ -102,6 +98,11 @@ agent PUT /capabilities --json "$(
   jq -nc --argjson revision "$current" --argjson capabilities "$capabilities" '{$revision,$capabilities}'
 )"
 revision="$(jq -er .revision <<<"$result")"
+agent PUT /heartbeat
+if [[ "$control" == 1 ]] && ! jq -e .executor <<<"$result" >/dev/null; then
+  printf 'The Agent session cannot execute commands for these capabilities\n' >&2
+  exit 1
+fi
 
 send_state() {
   agent PUT /state --json "$(

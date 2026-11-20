@@ -1,12 +1,10 @@
 import { Button } from "@/components/ui/button";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { RiBookOpenLine as BookOpen, RiClipboardLine as Clipboard, RiRestartLine as RotateCw } from "@remixicon/react";
-import { toast } from "sonner";
 import { api, client, resource, type Strategy } from "../shared/api";
 import { useLanguage } from "../shared/i18n";
-import { Choices, ErrorView, Loading, Modal } from "../shared/ui";
+import { Choices, ErrorView, Modal } from "../shared/ui";
 import { agentPrompt, agentReferences } from "./agent-prompt";
 import { SandboxPanel } from "./sandbox";
 import { ConnectionField, useCopyText } from "./connection-field";
@@ -95,7 +93,6 @@ export function ConnectionDialog({ strategy, created, onClose }: {
               if (primary) setConfirm(true); else regenerate.mutate();
             }}><RotateCw size={16} aria-hidden="true" />{t(primary ? "regenerateToken" : "createToken")}</Button>
         </div>
-        <ExecutorSettings strategy={strategy} path={path} />
         <div className="connection-footer">
           <a href={agentReferences.integration} target="_blank" rel="noreferrer">
             <BookOpen size={15} />{t("integrationExamples")}
@@ -108,42 +105,4 @@ export function ConnectionDialog({ strategy, created, onClose }: {
       </div> : <SandboxPanel strategy={strategy} productionEndpoint={endpoint} />}
     </>}
   </Modal>;
-}
-
-function ExecutorSettings({ strategy, path }: { strategy: Strategy; path: string }) {
-  const { t } = useLanguage();
-  const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string>();
-  const query = useQuery({ ...resource<Strategy>(path), enabled: open, refetchInterval: open ? 5000 : false });
-  const current = (query.data ?? strategy).executorInstance ?? "";
-  const save = useMutation({
-    mutationFn: () => api<void>(path + "/executor", "PUT", { instanceId: (selected ?? current) || null }),
-    onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: [path] }),
-        client.invalidateQueries({ queryKey: ["/strategies/" + strategy.id] }),
-      ]);
-      setSelected(undefined);
-      toast.success(t("save"));
-    },
-  });
-  return <details className="connection-details" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{t("executor")}</summary>
-    {open && <div className="connection-detail-body">
-      {query.isPending ? <Loading /> : query.error ? <ErrorView error={query.error} /> : <>
-        <p className="text-muted-foreground">{t("current")} · {current || t("noExecutor")}</p>
-        <form onSubmit={event => { event.preventDefault(); save.mutate(); }}>
-          <NativeSelect className="w-full" aria-label={t("executor")} value={selected ?? current} onChange={event => setSelected(event.target.value)}>
-            <NativeSelectOption value="">{t("noExecutor")}</NativeSelectOption>
-            {query.data.instances?.map(instance => <NativeSelectOption key={instance.instanceId} value={instance.instanceId}>
-              {instance.instanceId} · {t(instance.online ? "online" : "offline")}
-            </NativeSelectOption>)}
-          </NativeSelect>
-          <Button type="submit" variant="outline" aria-busy={save.isPending}
-            disabled={save.isPending || selected === undefined || selected === current}>{t("save")}</Button>
-        </form>
-        {save.error && <p className="error-text" role="alert">{save.error.message}</p>}
-      </>}
-    </div>}
-  </details>;
 }

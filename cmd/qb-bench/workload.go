@@ -125,10 +125,6 @@ func (w *workload) prepareControl(ctx context.Context) (agent, error) {
 	if err != nil {
 		return agent{}, err
 	}
-	if _, err := w.api.call(ctx, "PUT", "/admin/strategies/"+id+"/executor", "", "",
-		map[string]string{"instanceId": worker.instance}, nil); err != nil {
-		return agent{}, err
-	}
 	definition := json.RawMessage(`{"revision":0,"capabilities":[{"id":"pause","kind":"parameter","value_type":"boolean","writable":true,"title":"Pause entries"}]}`)
 	if _, err := w.api.call(ctx, "PUT", "/agent/capabilities", worker.session, "", definition, nil); err != nil {
 		return agent{}, err

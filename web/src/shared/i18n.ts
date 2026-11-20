@@ -296,8 +296,6 @@ const messages = {
   copied: ["已复制", "Copied"],
   revoke: ["撤销", "Revoke"],
   archive: ["归档策略", "Archive strategy"],
-  executor: ["执行器实例", "Executor instance"],
-  noExecutor: ["未指定", "Unassigned"],
   lastSeen: ["最近上报", "Last report"],
   uptime: ["运行时长", "Uptime"],
   notConnected: ["等待 Agent 接入", "Awaiting Agent"],

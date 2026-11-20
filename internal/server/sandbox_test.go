@@ -96,8 +96,9 @@ func TestSandboxExercisesAgentContractInIsolation(t *testing.T) {
 	}
 	decodeTest(t, call("POST", agent+"/session", identity, sandbox.Token, "", 201), &session)
 	if !session.Executor {
-		t.Fatal("Sandbox did not designate its first process")
+		t.Fatal("first Sandbox process could not publish capabilities")
 	}
+	call("POST", agent+"/session", `{"instanceId":"another-test-agent","bootId":"test-boot"}`, sandbox.Token, "", 409)
 	tok := session.Session
 	call("PUT", agent+"/heartbeat", "", tok, "", 200)
 	call("PUT", agent+"/capabilities", `{"revision":0,"capabilities":[

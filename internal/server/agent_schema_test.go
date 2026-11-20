@@ -42,6 +42,8 @@ func TestPublishedAgentSchemas(t *testing.T) {
 		valid            bool
 	}{
 		{"session", `{"instanceId":"worker","bootId":"new-boot"}`, true},
+		{"session", `{"bootId":"new-boot"}`, true},
+		{"session", `{"instanceId":"agent-auto-demo","bootId":"new-boot"}`, false},
 		{"capabilities", `{"revision":0,"capabilities":[{"id":"feed","kind":"metric","title":"Feed","value_type":"decimal","history":true,"constraints":{"min":"0.10"},"presentation":{"preferred_renderer":"line"}}]}`, true},
 		{"capabilities", `{"revision":0,"capabilities":[{"id":"feed","kind":"metric","title":"Feed","value_type":"number"}]}`, false},
 		{"capabilities", `{"revision":0,"capabilities":[{"id":"feed","kind":"metric","title":"Feed","value_type":"decimal","presentation":{"size":"large"}}]}`, false},

@@ -56,8 +56,10 @@ VALUES (?, ?, ?, ?, ?, ?);
 INSERT INTO strategies (id, name, group_name, mode, created_at) VALUES (?, ?, ?, ?, ?);
 
 -- name: ListStrategies :many
-SELECT s.*, CAST(COALESCE((SELECT max(i.last_seen) FROM agent_instances i WHERE i.strategy_id = s.id), 0) AS INTEGER) AS last_seen
+SELECT s.*, r.instance_id AS executor_instance,
+    CAST(COALESCE((SELECT max(i.last_seen) FROM agent_instances i WHERE i.strategy_id = s.id), 0) AS INTEGER) AS last_seen
 FROM strategies s
+LEFT JOIN control_registries r ON r.strategy_id = s.id AND r.boot_id <> ''
 WHERE s.archived_at IS NULL OR sqlc.arg(include_archived) = 1 ORDER BY s.name, s.id;
 
 -- name: GetStrategy :one
@@ -67,13 +69,7 @@ SELECT * FROM strategies WHERE id = ?;
 UPDATE strategies SET name = ?, group_name = ? WHERE id = ? AND archived_at IS NULL;
 
 -- name: ArchiveStrategy :execrows
-UPDATE strategies SET archived_at = ?, executor_instance = NULL WHERE id = ? AND archived_at IS NULL;
-
--- name: SelectExecutor :execrows
-UPDATE strategies SET executor_instance = sqlc.narg(instance_id) WHERE id = sqlc.arg(strategy_id)
-AND archived_at IS NULL AND (sqlc.narg(instance_id) IS NULL OR EXISTS (
-    SELECT 1 FROM agent_instances WHERE strategy_id = sqlc.arg(strategy_id) AND instance_id = sqlc.narg(instance_id)
-));
+UPDATE strategies SET archived_at = ? WHERE id = ? AND archived_at IS NULL;
 
 -- name: CreateAgentToken :exec
 INSERT INTO agent_tokens (id, strategy_id, digest, label, scopes, created_at, expires_at, sealed_token)
@@ -135,11 +131,12 @@ ON CONFLICT(strategy_id, instance_id) DO UPDATE SET
 -- name: FindAgentSession :one
 SELECT a.strategy_id, a.instance_id, a.boot_id, a.token_id,
     CAST(CASE WHEN a.digest = sqlc.arg(digest) THEN a.expires_at ELSE a.previous_expires_at END AS INTEGER) AS expires_at,
-    t.scopes, t.expires_at AS token_expires_at, t.revoked_at, s.archived_at, s.executor_instance, i.last_seen
+    t.scopes, t.expires_at AS token_expires_at, t.revoked_at, s.archived_at, r.instance_id AS executor_instance, i.last_seen
 FROM agent_sessions a
 JOIN agent_tokens t ON t.id = a.token_id
 JOIN strategies s ON s.id = a.strategy_id
 JOIN agent_instances i ON i.strategy_id = a.strategy_id AND i.instance_id = a.instance_id AND i.boot_id = a.boot_id
+LEFT JOIN control_registries r ON r.strategy_id = a.strategy_id AND r.boot_id <> ''
 WHERE a.digest = sqlc.arg(digest) OR a.previous_digest = sqlc.arg(digest);
 
 -- name: UpdateAgentHeartbeat :execrows
@@ -182,7 +179,8 @@ ON CONFLICT (strategy_id, control_id) DO UPDATE SET value = excluded.value,
 -- name: GetActiveExecutor :one
 SELECT a.digest, a.strategy_id, a.instance_id, a.boot_id, a.token_id, a.expires_at, i.last_seen
 FROM strategies s
-JOIN agent_instances i ON i.strategy_id = s.id AND i.instance_id = s.executor_instance
+JOIN control_registries r ON r.strategy_id = s.id
+JOIN agent_instances i ON i.strategy_id = s.id AND i.instance_id = r.instance_id AND i.boot_id = r.boot_id
 JOIN agent_sessions a ON a.strategy_id = i.strategy_id AND a.instance_id = i.instance_id AND a.boot_id = i.boot_id
 JOIN agent_tokens t ON t.id = a.token_id
 WHERE s.id = sqlc.arg(strategy_id) AND s.archived_at IS NULL
@@ -255,8 +253,8 @@ LEFT JOIN agent_tokens t ON t.id = a.token_id
 WHERE c.status IN ('confirmation_required','pending','accepted','executing') AND (
     c.deadline <= sqlc.arg(now_ms)
     OR (c.status = 'executing' AND sqlc.arg(restart) = 1)
-    OR s.archived_at IS NOT NULL OR s.executor_instance IS NOT c.instance_id
-    OR r.revision IS NOT c.revision OR i.boot_id IS NOT c.boot_id
+    OR s.archived_at IS NOT NULL OR r.instance_id IS NOT c.instance_id
+    OR r.revision IS NOT c.revision OR r.boot_id IS NOT c.boot_id OR i.boot_id IS NOT c.boot_id
     OR i.last_seen <= sqlc.arg(seen_after)
     OR a.digest IS NULL OR a.expires_at <= sqlc.arg(now) OR t.revoked_at IS NOT NULL
     OR t.expires_at <= sqlc.arg(now) OR (t.scopes & 8) = 0

@@ -85,10 +85,6 @@ test("day and night share spacing and page navigation fades only the route", asy
     ] },
   });
   expect(alert.ok()).toBeTruthy();
-  const executor = await page.request.put("/api/admin/strategies/" + strategyId + "/executor", {
-    headers, data: { instanceId: "layout-test" },
-  });
-  expect(executor.ok()).toBeTruthy();
   const capability = await page.request.put("/api/agent/capabilities", {
     headers: agentHeaders,
     data: { revision: 0, capabilities: [{
@@ -542,9 +538,6 @@ test("parameter controls preserve the command confirmation boundary", async ({ p
     data: { instanceId: "parameter-ui", bootId: "parameter-ui-boot" },
   });
   const agent = { Authorization: "Bearer " + (await connected.json()).session };
-  expect((await page.request.put("/api/admin/strategies/" + strategy.id + "/executor", {
-    headers, data: { instanceId: "parameter-ui" },
-  })).ok()).toBeTruthy();
   const registry = await page.request.put("/api/agent/capabilities", {
     headers: agent, data: { revision: 0, capabilities: [
       { id: "entry", title: "模拟开仓开关", kind: "parameter", value_type: "boolean", writable: true, confirm: true },

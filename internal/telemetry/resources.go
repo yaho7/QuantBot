@@ -121,12 +121,12 @@ func (s *Service) updateResource(w http.ResponseWriter, r *http.Request, agent s
 		if err != nil {
 			return err
 		}
-		if !current.Executor || current.StrategyID != agent.StrategyID {
-			return resourceError{403, "executor_required", "Designated executor required for resources"}
+		if current.StrategyID != agent.StrategyID {
+			return resourceError{403, "invalid_agent", "Agent strategy changed during resource validation"}
 		}
 		registry, err := q.GetControlRegistry(ctx, current.StrategyID)
 		if errors.Is(err, sql.ErrNoRows) || err == nil && (registry.InstanceID != current.InstanceID || registry.BootID != current.BootID) {
-			return resourceError{409, "registry_changed", "Use the current capability revision and executor boot"}
+			return resourceError{409, "registry_changed", "Use the current capability revision and publisher boot"}
 		}
 		if err != nil {
 			return err

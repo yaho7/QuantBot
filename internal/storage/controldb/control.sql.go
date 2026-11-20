@@ -74,7 +74,7 @@ func (q *Queries) AppendCommandTransition(ctx context.Context, arg AppendCommand
 }
 
 const archiveStrategy = `-- name: ArchiveStrategy :execrows
-UPDATE strategies SET archived_at = ?, executor_instance = NULL WHERE id = ? AND archived_at IS NULL
+UPDATE strategies SET archived_at = ? WHERE id = ? AND archived_at IS NULL
 `
 
 type ArchiveStrategyParams struct {
@@ -313,11 +313,12 @@ func (q *Queries) FillFingerprint(ctx context.Context, arg FillFingerprintParams
 const findAgentSession = `-- name: FindAgentSession :one
 SELECT a.strategy_id, a.instance_id, a.boot_id, a.token_id,
     CAST(CASE WHEN a.digest = ?1 THEN a.expires_at ELSE a.previous_expires_at END AS INTEGER) AS expires_at,
-    t.scopes, t.expires_at AS token_expires_at, t.revoked_at, s.archived_at, s.executor_instance, i.last_seen
+    t.scopes, t.expires_at AS token_expires_at, t.revoked_at, s.archived_at, r.instance_id AS executor_instance, i.last_seen
 FROM agent_sessions a
 JOIN agent_tokens t ON t.id = a.token_id
 JOIN strategies s ON s.id = a.strategy_id
 JOIN agent_instances i ON i.strategy_id = a.strategy_id AND i.instance_id = a.instance_id AND i.boot_id = a.boot_id
+LEFT JOIN control_registries r ON r.strategy_id = a.strategy_id AND r.boot_id <> ''
 WHERE a.digest = ?1 OR a.previous_digest = ?1
 `
 
@@ -503,7 +504,8 @@ func (q *Queries) GetActiveControlCommand(ctx context.Context, arg GetActiveCont
 const getActiveExecutor = `-- name: GetActiveExecutor :one
 SELECT a.digest, a.strategy_id, a.instance_id, a.boot_id, a.token_id, a.expires_at, i.last_seen
 FROM strategies s
-JOIN agent_instances i ON i.strategy_id = s.id AND i.instance_id = s.executor_instance
+JOIN control_registries r ON r.strategy_id = s.id
+JOIN agent_instances i ON i.strategy_id = s.id AND i.instance_id = r.instance_id AND i.boot_id = r.boot_id
 JOIN agent_sessions a ON a.strategy_id = i.strategy_id AND a.instance_id = i.instance_id AND a.boot_id = i.boot_id
 JOIN agent_tokens t ON t.id = a.token_id
 WHERE s.id = ?1 AND s.archived_at IS NULL
@@ -776,8 +778,8 @@ LEFT JOIN agent_tokens t ON t.id = a.token_id
 WHERE c.status IN ('confirmation_required','pending','accepted','executing') AND (
     c.deadline <= ?1
     OR (c.status = 'executing' AND ?2 = 1)
-    OR s.archived_at IS NOT NULL OR s.executor_instance IS NOT c.instance_id
-    OR r.revision IS NOT c.revision OR i.boot_id IS NOT c.boot_id
+    OR s.archived_at IS NOT NULL OR r.instance_id IS NOT c.instance_id
+    OR r.revision IS NOT c.revision OR r.boot_id IS NOT c.boot_id OR i.boot_id IS NOT c.boot_id
     OR i.last_seen <= ?3
     OR a.digest IS NULL OR a.expires_at <= ?4 OR t.revoked_at IS NOT NULL
     OR t.expires_at <= ?4 OR (t.scopes & 8) = 0
@@ -839,7 +841,7 @@ func (q *Queries) GetStaleCommands(ctx context.Context, arg GetStaleCommandsPara
 }
 
 const getStrategy = `-- name: GetStrategy :one
-SELECT id, name, group_name, mode, created_at, archived_at, executor_instance FROM strategies WHERE id = ?
+SELECT id, name, group_name, mode, created_at, archived_at FROM strategies WHERE id = ?
 `
 
 func (q *Queries) GetStrategy(ctx context.Context, id string) (Strategy, error) {
@@ -852,7 +854,6 @@ func (q *Queries) GetStrategy(ctx context.Context, id string) (Strategy, error) 
 		&i.Mode,
 		&i.CreatedAt,
 		&i.ArchivedAt,
-		&i.ExecutorInstance,
 	)
 	return i, err
 }
@@ -1473,8 +1474,10 @@ func (q *Queries) ListPendingCommands(ctx context.Context, arg ListPendingComman
 }
 
 const listStrategies = `-- name: ListStrategies :many
-SELECT s.id, s.name, s.group_name, s.mode, s.created_at, s.archived_at, s.executor_instance, CAST(COALESCE((SELECT max(i.last_seen) FROM agent_instances i WHERE i.strategy_id = s.id), 0) AS INTEGER) AS last_seen
+SELECT s.id, s.name, s.group_name, s.mode, s.created_at, s.archived_at, r.instance_id AS executor_instance,
+    CAST(COALESCE((SELECT max(i.last_seen) FROM agent_instances i WHERE i.strategy_id = s.id), 0) AS INTEGER) AS last_seen
 FROM strategies s
+LEFT JOIN control_registries r ON r.strategy_id = s.id AND r.boot_id <> ''
 WHERE s.archived_at IS NULL OR ?1 = 1 ORDER BY s.name, s.id
 `
 
@@ -1887,26 +1890,6 @@ type RevokeStrategyTokensParams struct {
 func (q *Queries) RevokeStrategyTokens(ctx context.Context, arg RevokeStrategyTokensParams) error {
 	_, err := q.db.ExecContext(ctx, revokeStrategyTokens, arg.RevokedAt, arg.StrategyID)
 	return err
-}
-
-const selectExecutor = `-- name: SelectExecutor :execrows
-UPDATE strategies SET executor_instance = ?1 WHERE id = ?2
-AND archived_at IS NULL AND (?1 IS NULL OR EXISTS (
-    SELECT 1 FROM agent_instances WHERE strategy_id = ?2 AND instance_id = ?1
-))
-`
-
-type SelectExecutorParams struct {
-	InstanceID sql.NullString
-	StrategyID string
-}
-
-func (q *Queries) SelectExecutor(ctx context.Context, arg SelectExecutorParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, selectExecutor, arg.InstanceID, arg.StrategyID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
 }
 
 const setSetting = `-- name: SetSetting :exec

@@ -42,8 +42,8 @@ type invalidInput string
 func (message invalidInput) Error() string { return string(message) }
 
 var (
-	ErrRegistryChanged  = errors.New("control registry changed")
-	ErrExecutorRequired = errors.New("designated executor required")
+	ErrRegistryChanged = errors.New("control registry changed")
+	errRegistryInUse   = errors.New("another online instance is publishing this strategy's capabilities")
 )
 
 func (s *Service) register(w http.ResponseWriter, r *http.Request) {
@@ -82,12 +82,18 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	}
 	var revision int64
 	err = s.agentTransaction(r, func(ctx context.Context, q *controldb.Queries, agent strategy.Agent) error {
-		if !agent.Executor {
-			return ErrExecutorRequired
-		}
 		registry, err := q.GetControlRegistry(ctx, agent.StrategyID)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
+		}
+		if registry.BootID != "" && registry.InstanceID != agent.InstanceID {
+			_, err := strategy.ActiveExecutor(ctx, q, agent.StrategyID, strategy.ControlScope)
+			if err == nil {
+				return errRegistryInUse
+			}
+			if !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
 		}
 		revision = registry.Revision
 		saved, err := q.ListControlDefinitions(ctx, agent.StrategyID)
@@ -214,9 +220,6 @@ func (s *Service) state(w http.ResponseWriter, r *http.Request) {
 	}
 	var updated, duplicate, stale int
 	err := s.agentTransaction(r, func(ctx context.Context, q *controldb.Queries, agent strategy.Agent) error {
-		if !agent.Executor {
-			return ErrExecutorRequired
-		}
 		registry, err := q.GetControlRegistry(ctx, agent.StrategyID)
 		if errors.Is(err, sql.ErrNoRows) || err == nil && (registry.Revision != input.Revision ||
 			registry.InstanceID != agent.InstanceID || registry.BootID != agent.BootID) {
@@ -428,8 +431,8 @@ func fail(w http.ResponseWriter, err error) {
 		httpapi.Error(w, http.StatusBadRequest, "invalid_control", err.Error())
 	case errors.Is(err, ErrRegistryChanged):
 		httpapi.Error(w, http.StatusConflict, "registry_changed", err.Error())
-	case errors.Is(err, ErrExecutorRequired):
-		httpapi.Error(w, http.StatusForbidden, "executor_required", err.Error())
+	case errors.Is(err, errRegistryInUse):
+		httpapi.Error(w, http.StatusConflict, "registry_in_use", err.Error())
 	case errors.Is(err, sql.ErrNoRows):
 		httpapi.Error(w, http.StatusNotFound, "not_found", "Control or strategy not found")
 	default:

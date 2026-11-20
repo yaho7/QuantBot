@@ -132,7 +132,7 @@ func QuarantineRestore(ctx context.Context, db storage.Database) error {
 		if _, err := tx.ExecContext(ctx, "UPDATE agent_tokens SET revoked_at=? WHERE revoked_at IS NULL", now/1000); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "DELETE FROM browser_sessions; DELETE FROM agent_sessions; UPDATE agent_instances SET last_seen=0; UPDATE strategies SET executor_instance=NULL")
+		_, err = tx.ExecContext(ctx, "DELETE FROM browser_sessions; DELETE FROM agent_sessions; UPDATE agent_instances SET last_seen=0; UPDATE control_registries SET boot_id=''")
 		return err
 	})
 }

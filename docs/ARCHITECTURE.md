@@ -25,7 +25,7 @@ Control and metric commits are independently retryable. A mixed upload receives 
 
 ## Control invariants
 
-Each strategy has at most one designated, current executor. A new boot fences the old session. Revoked credentials lose authority on the next request, including after a poll wakeup. Browser command creation resolves the declared control revision, validates input, checks availability and the executor, and records actor and intent in the same transaction. A revision change invalidates queued intent. The policy applies to every channel.
+Each strategy has at most one current publisher for its capability registry. An Agent with `control` scope registers after opening its session. Browser command creation resolves the declared control revision, validates input, checks actual availability and the publisher's `command` scope, and records actor and intent in the same transaction. A revision change invalidates queued intent. A new boot fences the old session, and revoked credentials lose authority on the next request, including after a poll wakeup. The policy applies to every channel.
 
 Track `created → confirmation_required → pending → accepted → executing → succeeded|failed|unknown`, with confirmation skipped only by policy. The other terminal states are `cancelled`, `expired`, and `rejected`. Persist every transition and audit record transactionally. Command submission uses an idempotency key scoped to the initiating actor and strategy. Polling only offers work. Claim accepts the command and issues one permit in a single transaction, binding authority to the token, instance and boot. The server stores only the permit digest. Same-boot renewals preserve this binding. If a claim response is lost, retrying the same key requires reconciliation and cannot grant authority again. Results require the issued secret and are idempotent. Expired or interrupted execution enters unknown. Reconciliation cannot return a command to the queue. Reported actual state remains separate from desired state and execution receipts.
 
@@ -40,7 +40,7 @@ Every browser mutation requires a same-origin request and, after login, CSRF pro
 | Browser | `/strategies`, `/strategies/{id}/history`, `/events`, `/layouts/{key}` | Monitoring, point-budget history, SSE, persisted presentation layout |
 | Browser | `POST /strategies/{id}/commands`, `/commands/{id}/{action}` | Control input, confirmation/cancellation/reconciliation with current state and audit |
 | Admin | `/admin/{strategies,audit,themes,notifications,diagnostics}` | Management, effective settings, storage and diagnostics |
-| Agent credential | `POST /agent/session` | Scoped credential + stable instance ID and per-process boot ID → short-lived session |
+| Agent credential | `POST /agent/session` | Scoped credential and per-process boot ID yield a short-lived session. QuantBot derives the stable identity from the credential by default. |
 | Agent session | `PUT /agent/{heartbeat,capabilities,state,resources/{type}}`, `POST /agent/{reports,events}` | Independent declarations and observations with strict schemas |
 | Agent session | `GET /agent/commands`, `POST /agent/commands/{id}/{claim,result}` | Bounded long poll, unique permit and receipt |
 | Sandbox | `/agent/sandbox/{id}/*` | Same Agent protocol with expiring credentials and a separate bounded runtime |

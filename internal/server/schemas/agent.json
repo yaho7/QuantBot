@@ -7,9 +7,9 @@
     "session": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["instanceId", "bootId"],
+      "required": ["bootId"],
       "properties": {
-        "instanceId": {"$ref": "#/$defs/instanceId"},
+        "instanceId": {"$ref": "#/$defs/instanceId", "not": {"pattern": "^agent-auto-"}},
         "bootId": {"$ref": "#/$defs/instanceId"}
       }
     },

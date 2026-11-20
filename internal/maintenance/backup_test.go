@@ -29,7 +29,7 @@ func TestBackupRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.Control.Write.ExecContext(ctx, `
-		INSERT INTO strategies (id,name,group_name,mode,created_at,executor_instance) VALUES ('strategy','Test','','paper',1,'instance');
+		INSERT INTO strategies (id,name,group_name,mode,created_at) VALUES ('strategy','Test','','paper',1);
 		INSERT INTO agent_tokens(id,strategy_id,digest,label,scopes,created_at) VALUES ('agent-token','strategy','digest','Test',15,1);
 		INSERT INTO commands (id,strategy_id,control_id,revision,input,actor,request_key,instance_id,boot_id,status,created_at,updated_at,deadline,timeout_ms)
 		VALUES ('inflight','strategy','entry',1,'false','admin','a','instance','boot','executing',1,1,2,1),

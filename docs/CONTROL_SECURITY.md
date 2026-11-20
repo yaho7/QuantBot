@@ -1,6 +1,6 @@
 # Control security
 
-QuantBot stores control intent and forwards commands to an explicitly designated strategy executor. The strategy applies its own local checks immediately before each operation. Entry permission changes affect only the strategy behavior defined by the control. Any liquidation action must be separately declared and authorized.
+QuantBot stores control intent and forwards commands to the current publishing process when it is online and has `command` scope. The process publishes its capabilities and actual state after connecting. The strategy applies its own local checks immediately before each operation. Entry permission changes affect only the strategy behavior defined by the control. Any liquidation action must be separately declared and authorized.
 
 ## Command lifecycle
 
@@ -15,7 +15,7 @@ QuantBot stores control intent and forwards commands to an explicitly designated
 | unknown | Execution may have occurred. Further commands for the same control are held pending reconciliation. |
 | cancelled / expired / rejected | The operation ended before receiving a permit. |
 
-All state transitions and corresponding audit events commit in one control database transaction. Command creation requires a declared writable control with available actual state, an online executor, and the current registry revision. The server repeats these checks on confirmation, acceptance and grant. Desired value and actual state are separately persisted. Receipts do not change actual state.
+All state transitions and corresponding audit events commit in one control database transaction. Command creation requires a declared writable control with available actual state, an online executor, and the current registry revision. The server repeats these checks on confirmation, acceptance and grant. Each command keeps its original revision, instance and boot if another instance publishes the registry. Desired value and actual state are separately persisted. Receipts do not change actual state.
 
 ## Permit and recovery
 

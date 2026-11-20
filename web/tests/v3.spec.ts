@@ -45,7 +45,7 @@ test("initialization, real reports, command receipt and responsive shells", asyn
   const token = await dialog.locator("[data-field=token] code").innerText();
   const agent = await request.post("/api/agent/session", {
     headers: { Authorization: "Bearer " + token },
-    data: { instanceId: "browser-worker", bootId: "browser-boot" },
+    data: { bootId: "browser-boot" },
   });
   expect(agent.ok()).toBeTruthy();
   const identity = await agent.json();
@@ -53,12 +53,7 @@ test("initialization, real reports, command receipt and responsive shells", asyn
   const session = identity.session as string;
   const headers = { Authorization: "Bearer " + session };
   await expect(dialog.getByRole("button", { name: "复制 AI 接入提示词" })).toBeVisible();
-  await dialog.getByText("执行器实例", { exact: true }).click();
-  await dialog
-    .getByRole("combobox", { name: "执行器实例", exact: true })
-    .selectOption("browser-worker");
-  await page.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(page.getByText("当前会话 · browser-worker")).toBeVisible();
+  await expect(dialog.getByText("执行器实例", { exact: true })).toHaveCount(0);
   const declarations = [
     {
       id: "allow-entry",
@@ -156,7 +151,7 @@ test("initialization, real reports, command receipt and responsive shells", asyn
     });
     expect(result.ok(), await result.text()).toBeTruthy();
   };
-  await register(0, declarations);
+  await register(identity.revision, declarations);
   const now = Date.now();
   const state = {
     revision: 1,
