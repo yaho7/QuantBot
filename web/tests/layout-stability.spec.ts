@@ -114,7 +114,9 @@ test("day and night share spacing and page navigation fades only the route", asy
     if (update) {
       document.startViewTransition = (callback?: ViewTransitionUpdateCallback | ViewTransitionOptions) => {
         document.documentElement.dataset.transitionCount = String(Number(document.documentElement.dataset.transitionCount ?? 0) + 1);
-        return update(callback);
+        const transition = update(callback);
+        (window as Window & { qbRouteTransition?: ViewTransition }).qbRouteTransition = transition;
+        return transition;
       };
     }
   });
@@ -344,6 +346,7 @@ test("day and night share spacing and page navigation fades only the route", asy
     await expect(page.locator(".route-frame")).toHaveClass(/route-fade-fallback/);
   }
   expect(await menu.boundingBox()).toEqual(position);
+  await page.evaluate(() => (window as Window & { qbRouteTransition?: ViewTransition }).qbRouteTransition?.finished);
 
   await page.setViewportSize({ width: 1280, height: 560 });
   await page.goto("/");
@@ -573,4 +576,70 @@ test("parameter controls preserve the command confirmation boundary", async ({ p
   expect(await offered()).toEqual([]);
   await dialog.getByRole("button", { name: "确认下发" }).click();
   await expect.poll(offered).toHaveLength(1);
+});
+
+test("strategy controls follow declared groups, order, and card sizes", async ({ page }) => {
+  const origin = "http://127.0.0.1:42357";
+  const init = (await (await page.request.get("/api/auth/setup")).json()).required;
+  const session = await page.request.post(init ? "/api/auth/setup" : "/api/auth/login", {
+    headers: { Origin: origin }, data: { username: "browser-admin", password: "browser-test-password" },
+  });
+  await expect(session).toBeOK();
+  const headers = { Origin: origin, "X-CSRF-Token": (await session.json()).csrf as string };
+  const strategyName = "控件分组布局测试";
+  const created = await page.request.post("/api/admin/strategies", {
+    headers, data: { name: strategyName, mode: "paper" },
+  });
+  await expect(created).toBeOK();
+  const { strategy, credential } = await created.json();
+  const connected = await page.request.post("/api/agent/session", {
+    headers: { Authorization: "Bearer " + credential.token }, data: { bootId: "control-layout-boot" },
+  });
+  await expect(connected).toBeOK();
+  const { session: bearer, revision } = await connected.json();
+  const riskGroup = "风控操作";
+  const orderGroup = "订单操作";
+  const registration = await page.request.put("/api/agent/capabilities", {
+    headers: { Authorization: "Bearer " + bearer },
+    data: { revision, capabilities: [
+      { id: "a-full", title: "风控全宽", group: riskGroup, presentation: { order: 60, default_size: "full" } },
+      { id: "b-large", title: "风控大卡", group: riskGroup, presentation: { order: 30, default_size: "large" } },
+      { id: "c-other", title: "未分组控件", presentation: { order: -100 } },
+      { id: "d-order", title: "订单开关", group: orderGroup, presentation: { order: 0 } },
+      { id: "e-medium", title: "风控中卡", group: riskGroup, presentation: { order: 20, default_size: "medium" } },
+      { id: "f-small", title: "风控小卡", group: riskGroup, presentation: { order: -20, default_size: "small" } },
+    ].map(item => ({ ...item, kind: "action", value_type: "null", writable: true })) },
+  });
+  await expect(registration).toBeOK();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/controls");
+  const section = page.locator("section.section").filter({
+    has: page.getByRole("heading", { level: 2, name: strategyName, exact: true }),
+  });
+  await expect(section.locator(".control-group > h3")).toHaveText([riskGroup, orderGroup, "其他控件"]);
+  const risk = section.getByRole("region", { name: riskGroup, exact: true });
+  await expect(risk.getByRole("heading", { level: 4 })).toHaveText(["风控小卡", "风控中卡", "风控大卡", "风控全宽"]);
+  await expect(section.getByRole("region", { name: "其他控件", exact: true }).getByRole("heading", { level: 4 })).toHaveText("未分组控件");
+  const cards = risk.locator(".control-card");
+  expect(await cards.evaluateAll(items => items.map(item => item.getAttribute("data-size")))).toEqual(["small", "medium", "large", "full"]);
+  const bounds = () => cards.evaluateAll(items => items.map(item => {
+    const { x, y, width, height } = item.getBoundingClientRect();
+    return { x, y, width, height };
+  }));
+  const desktop = await bounds();
+  for (let index = 1; index < desktop.length; index++) {
+    expect(desktop[index].width).toBeGreaterThan(desktop[index - 1].width);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => {
+    const [first, ...remaining] = await bounds();
+    return remaining.length === 3 && remaining.every((card, index) => {
+      const previous = index === 0 ? first : remaining[index - 1];
+      return Math.abs(card.x - first.x) < 1 && Math.abs(card.width - first.width) < 1 &&
+        card.y >= previous.y + previous.height;
+    });
+  }).toBeTruthy();
+  await expect(await page.request.delete("/api/admin/strategies/" + strategy.id, { headers })).toBeOK();
 });

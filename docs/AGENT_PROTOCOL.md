@@ -38,6 +38,8 @@ After opening a session with `control` scope, submit a complete registry to `PUT
 
 Use `metric`, `state`, `parameter`, `action`, `resource` or `event`. Declare a stable `id`, `kind`, `title`, `value_type`, and optional `description`, `group`, `unit`, `precision`, `constraints`, `history` and `presentation`.
 
+On the Controls page, each strategy groups its registered controls by `group`. Controls within each group appear in ascending `presentation.order`, with a default of `0`. Named groups follow the lowest order of their controls. Ungrouped controls appear last. Set `presentation.default_size` to `small`, `medium`, `large` or `full` to specify the card width. The default is `medium`. Narrow screens use a single column. These fields affect presentation only.
+
 ```json
 {
   "revision": 0,
@@ -46,12 +48,24 @@ Use `metric`, `state`, `parameter`, `action`, `resource` or `event`. Declare a s
       "id": "allow-entry",
       "kind": "parameter",
       "title": "Allow new entries",
+      "group": "Entry management",
       "value_type": "boolean",
       "writable": true,
       "risk": "high",
       "confirm": true,
       "timeout_seconds": 30,
       "presentation": {"suggested": true, "surface": ["strategy"], "preferred_renderer": "switch", "default_size": "medium", "order": 10}
+    },
+    {
+      "id": "refresh-state",
+      "kind": "action",
+      "title": "Refresh strategy status",
+      "group": "Operations",
+      "value_type": "null",
+      "writable": true,
+      "risk": "low",
+      "timeout_seconds": 30,
+      "presentation": {"default_size": "small", "order": 20}
     }
   ]
 }

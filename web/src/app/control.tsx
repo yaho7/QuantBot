@@ -45,20 +45,44 @@ export function ControlPanel({
   if (query.isPending) return <Loading />;
   if (query.error)
     return <ErrorView error={query.error} retry={() => void query.refetch()} />;
-  const controls = query.data.controls.filter(
-    (control) => !exclude?.has(control.id),
-  );
+  const controls = query.data.controls
+    .filter((control) => !exclude?.has(control.id))
+    .sort((a, b) => (a.capability?.presentation?.order ?? 0) - (b.capability?.presentation?.order ?? 0));
+  if (!controls.length) {
+    return <div className="controls-grid"><p className="empty-inline">{t("noControls")}</p></div>;
+  }
+  const groups = new Map<string, Control[]>();
+  const ungrouped: Control[] = [];
+  for (const control of controls) {
+    const category = control.category?.trim();
+    if (!category) {
+      ungrouped.push(control);
+      continue;
+    }
+    const group = groups.get(category);
+    if (group) group.push(control);
+    else groups.set(category, [control]);
+  }
+  const showGroupTitles = groups.size > 0;
+  if (ungrouped.length) groups.set("", ungrouped);
   return (
-    <div className="controls-grid">
-      {!controls.length && <p className="empty-inline">{t("noControls")}</p>}
-      {controls.map((control) => (
-        <ControlCard
-          key={control.id}
-          control={control}
-          strategyId={strategyId}
-          registry={query.data}
-          editing={editing}
-        />
+    <div className="control-layout">
+      {Array.from(groups, ([category, group]) => (
+        <section key={category} className="control-group" aria-label={category || t("ungroupedControls")}>
+          {showGroupTitles && <h3 className="control-group-title">{category || t("ungroupedControls")}</h3>}
+          <div className="controls-grid">
+            {group.map((control) => (
+              <ControlCard
+                key={control.id}
+                control={control}
+                strategyId={strategyId}
+                registry={query.data}
+                editing={editing}
+                heading={showGroupTitles ? "h4" : "h3"}
+              />
+            ))}
+          </div>
+        </section>
       ))}
     </div>
   );
@@ -69,12 +93,14 @@ export function ControlCard({
   registry,
   editing = false,
   embedded = false,
+  heading: Heading = "h3",
 }: {
   control: Control;
   strategyId: string;
   registry: Registry;
   editing?: boolean;
   embedded?: boolean;
+  heading?: "h3" | "h4";
 }) {
   const { t } = useLanguage();
   const display = useDisplay();
@@ -133,10 +159,10 @@ export function ControlCard({
     },
   });
   return (
-    <article className="control-card">
+    <article className="control-card" data-size={control.size}>
       {(!embedded || control.risk) && (
         <header>
-          {!embedded && <h3>{control.title}</h3>}
+          {!embedded && <Heading>{control.title}</Heading>}
           {control.risk && (
             <Badge
               tone={
