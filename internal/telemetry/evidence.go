@@ -97,6 +97,7 @@ func (s *Service) saveEvidence(r *http.Request, agent strategy.Agent, writes []d
 	})
 	if err == nil && ack.Inserted > 0 {
 		s.notify.Emit(agent.StrategyID, realtime.Telemetry)
+		s.notify.Emit(agent.StrategyID, realtime.Trading)
 	}
 	return ack, err
 }

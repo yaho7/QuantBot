@@ -13,6 +13,7 @@ type Topic string
 const (
 	Status    Topic = "status"
 	Telemetry Topic = "telemetry"
+	Trading   Topic = "trading"
 	Controls  Topic = "controls"
 	Commands  Topic = "commands"
 	Alerts    Topic = "alerts"

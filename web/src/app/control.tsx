@@ -238,6 +238,7 @@ export function ControlCard({
               <dt>{t("desired")}</dt>
               <dd>{display.value(command.input, control)}</dd>
             </dl>
+            <CommandScope profile={control.capability?.trading} />
             <Button type="button" disabled={confirm.isPending} aria-busy={confirm.isPending}
               onClick={() => confirm.mutate()}>
               {confirm.isPending && <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
@@ -479,6 +480,17 @@ function ControlInput({
     </Field>
   );
 }
+function CommandScope({ profile }: { profile?: import("../shared/api").Trading }) {
+  const { t } = useLanguage();
+  if (!profile) return null;
+  return <div className="my-3 grid gap-1 break-words text-sm">
+    <strong>{profile.semantic}</strong>
+    {profile.account_id && <div>{profile.account_id} {profile.environment && <Badge tone={profile.environment === "live" ? "warning" : ""}>{t(profile.environment)}</Badge>}</div>}
+    {profile.scope && <p>{t("tradeScope")} · {profile.scope}</p>}
+    {profile.includes_manual != null && <p>{t("manualExposure")} · {t(profile.includes_manual ? "yes" : "no")}</p>}
+  </div>;
+}
+
 export function CommandDialog({
   commandId,
   close,
@@ -529,12 +541,14 @@ export function CommandDialog({
             <dt>ID</dt>
             <dd>{query.data.id}</dd>
           </dl>
+          <p>{t("strategy")} · {query.data.strategyId}</p>
+          <CommandScope profile={query.data.trading} />
           <ol className="timeline">
             {query.data.transitions?.map((entry, i) => (
               <li key={i}>
                 <strong>{t(entry.status as "pending")}</strong>
                 <time>{new Date(entry.at).toLocaleTimeString()}</time>
-                <p>{display.reason(entry.reason)}</p>
+                {!(query.data.trading && entry.status === "created") && <p>{display.reason(entry.reason)}</p>}
               </li>
             ))}
           </ol>

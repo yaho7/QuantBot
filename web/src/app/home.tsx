@@ -27,6 +27,7 @@ import {
 } from "../shared/api";
 import { useLanguage } from "../shared/i18n";
 import { Badge, Choices, decimalText, ErrorView, Loading } from "../shared/ui";
+import { TradingLinks, PortfolioTotals, TradingFeed } from "./trading";
 import { Page } from "./App";
 import { History, useTelemetryValues } from "./strategy";
 
@@ -84,8 +85,9 @@ export function Home() {
       />
     );
   if (!directory) return (
-    <Page title={t("overview")}>
+    <Page title={t("overview")} actions={<TradingLinks />} >
       <div className="overview-content grid">
+        <PortfolioTotals compact />
         {strategies.isPending ? <Loading /> : featured ? (
           <PortfolioSnapshot key={featured.id} strategy={featured} picker={(
             <PortfolioPicker strategies={rows} selected={featured} select={setFeaturedId} />
@@ -97,6 +99,7 @@ export function Home() {
             <OperationsQueue attention={attention} />
           </div>
         )}
+        <TradingFeed kind="fill" size={5} quiet />
         {!!featured && <Suspense fallback={<Loading />}><WidgetBoard /></Suspense>}
       </div>
     </Page>

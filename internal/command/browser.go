@@ -259,10 +259,18 @@ func (s *Service) detail(w http.ResponseWriter, r *http.Request) {
 	for _, item := range history {
 		steps = append(steps, step{item.Next, item.Actor, item.Reason, item.At})
 	}
+	var trading *control.Trading
+	if len(history) > 0 && len(history[0].Reason) > 0 && history[0].Reason[0] == '{' {
+		if err := json.Unmarshal([]byte(history[0].Reason), &trading); err != nil {
+			commandError(w, err)
+			return
+		}
+	}
 	httpapi.JSON(w, http.StatusOK, struct {
 		view
-		Transitions []step `json:"transitions"`
-	}{present(cmd), steps})
+		Trading     *control.Trading `json:"trading,omitempty"`
+		Transitions []step           `json:"transitions"`
+	}{present(cmd), trading, steps})
 }
 
 func (s *Service) list(w http.ResponseWriter, r *http.Request) {

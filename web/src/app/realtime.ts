@@ -5,6 +5,7 @@ export function useRealtime(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const source = new EventSource("/api/events");
+    let refresh: ReturnType<typeof setTimeout> | undefined;
     source.addEventListener("change", (event) => {
       const batch = JSON.parse((event as MessageEvent).data) as {
         reset?: boolean;
@@ -15,10 +16,20 @@ export function useRealtime(enabled: boolean) {
         return;
       }
       const changes = batch.changes ?? [];
+      if (changes.some(c => c.topic === "trading" || c.topic === "controls") && !refresh) {
+        refresh = setTimeout(() => {
+          refresh = undefined;
+          void client.invalidateQueries({predicate: q => {
+            const path = String(q.queryKey[0]);
+            return path.startsWith("/trading/") && !/[?&]offset=[1-9]/.test(path);
+          }});
+        }, 1000);
+      }
       void client.invalidateQueries({
         predicate: (query) => {
           const path = String(query.queryKey[0]);
           return changes.some(({ strategyId, topic }) => {
+            if (topic === "trading") return false;
             if (
               path === "/strategies" ||
               path.startsWith("/admin/strategies") ||
@@ -48,6 +59,6 @@ export function useRealtime(enabled: boolean) {
         },
       });
     });
-    return () => source.close();
+    return () => { clearTimeout(refresh); source.close(); };
   }, [enabled]);
 }

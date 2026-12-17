@@ -154,6 +154,7 @@ func (s *Service) updateResource(w http.ResponseWriter, r *http.Request, agent s
 	default:
 		if !ack.Duplicate {
 			s.notify.Emit(agent.StrategyID, realtime.Telemetry)
+			s.notify.Emit(agent.StrategyID, realtime.Trading)
 		}
 		httpapi.JSON(w, 200, ack)
 	}

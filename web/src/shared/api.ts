@@ -85,7 +85,16 @@ export type Datum = {
   data: Record<string, unknown>;
   associations?: Record<string, string>;
 };
+export type Trading = {
+  version: number;
+  semantic: string;
+  environment?: "live" | "paper";
+  account_id?: string;
+  scope?: string;
+  includes_manual?: boolean;
+};
 export type Command = {
+  trading?: Trading;
   id: string;
   strategyId: string;
   controlId: string;
@@ -112,6 +121,7 @@ export type ValueSchema = {
   items?: ValueSchema;
 };
 export type Capability = {
+  trading?: Trading;
   sinceRevision: number;
   id: string;
   kind: "metric" | "state" | "parameter" | "action" | "resource" | "event";
