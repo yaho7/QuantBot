@@ -116,7 +116,15 @@ func (s *Service) createCommand(ctx context.Context, actor, strategyID, key stri
 		}); err != nil {
 			return err
 		}
-		if err := record(ctx, q, cmd, created, actor, "control requested", cmd.CreatedAt); err != nil {
+		reason := "control requested"
+		if definition.Capability != nil && definition.Capability.Trading != nil {
+			scope, err := json.Marshal(definition.Capability.Trading)
+			if err != nil {
+				return err
+			}
+			reason = string(scope)
+		}
+		if err := record(ctx, q, cmd, created, actor, reason, cmd.CreatedAt); err != nil {
 			return err
 		}
 		cmd.Status = created

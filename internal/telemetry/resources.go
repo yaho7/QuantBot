@@ -216,6 +216,29 @@ func applyResource(ctx context.Context, tx *sql.Tx, agent strategy.Agent, capabi
 		if err := capability.ValidateValue(item.Value, true); err != nil {
 			return first, resourceError{422, "resource_value_invalid", err.Error()}
 		}
+		if capability.Trading != nil {
+			at := input.ObservedAt
+			if item.ObservedAt != nil {
+				at = *item.ObservedAt
+			}
+			if at > input.ObservedAt {
+				return first, resourceError{422, "invalid_observation_time", "Item newer than snapshot"}
+			}
+			if err := item.Associations.bind(item.Value); err != nil {
+				return first, resourceError{422, "association_conflict", err.Error()}
+			}
+			if capability.Trading.Semantic == "account_snapshot" && item.ID != item.Associations.AccountID {
+				return first, resourceError{422, "account_identity", "Use account_id as the snapshot item ID"}
+			}
+			var previous int64
+			err := tx.QueryRowContext(ctx, `SELECT observed_at FROM resource_items WHERE strategy_id=? AND capability_id=? AND since_revision=? AND resource_id=?`, append(where, item.ID)...).Scan(&previous)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return first, err
+			}
+			if at < previous {
+				return first, resourceError{409, "stale_resource_item", "Item predates its last observation"}
+			}
+		}
 		if capability.Renderer() == "candlestick" {
 			var point seriesPoint
 			if err := json.Unmarshal(item.Value, &point); err != nil || !validCandle(point.Open, point.High, point.Low, point.Close, point.Volume) {
@@ -243,6 +266,11 @@ func applyResource(ctx context.Context, tx *sql.Tx, agent strategy.Agent, capabi
 		}
 	}
 	for _, item := range input.entries() {
+		if capability.Trading != nil {
+			if err := item.Associations.bind(item.Value); err != nil {
+				return first, err
+			}
+		}
 		links, err := json.Marshal(item.Associations)
 		if err != nil {
 			return first, err

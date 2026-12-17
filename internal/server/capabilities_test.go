@@ -14,7 +14,9 @@ import (
 	"github.com/yaho7/QuantBot/internal/telemetry"
 )
 
-func TestDeclaredDataReplayAndRevisionFencing(t *testing.T) {
+type protocolCall func(string, string, string, string, int) *httptest.ResponseRecorder
+
+func protocolFixture(t *testing.T, rscKey *string) (*storage.Stores, protocolCall) {
 	stores, err := storage.Open(t.Context(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -23,7 +25,7 @@ func TestDeclaredDataReplayAndRevisionFencing(t *testing.T) {
 	handler := testRoutes(t, stores, config.Config{}, command.New(stores.Control, t.Context(), 0, nil))
 	const origin = "http://127.0.0.1:23456"
 	account, cookie := parseSession(t, requestAuth(t, handler, "POST", "/setup", `{"username":"admin","password":"paper-test-password"}`, origin, nil, "", 200))
-	rscKey := "snapshot-1"
+
 	call := func(method, path, body, token string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest(method, origin+apiPath(path), strings.NewReader(body))
@@ -34,7 +36,7 @@ func TestDeclaredDataReplayAndRevisionFencing(t *testing.T) {
 			if strings.HasSuffix(path, "/claim") {
 				req.Header.Set("Idempotency-Key", "test-claim")
 			} else if strings.Contains(path, "/resources/") {
-				req.Header.Set("Idempotency-Key", rscKey)
+				req.Header.Set("Idempotency-Key", *rscKey)
 			}
 		} else {
 			req.Header.Set("Origin", origin)
@@ -49,6 +51,11 @@ func TestDeclaredDataReplayAndRevisionFencing(t *testing.T) {
 		}
 		return rec
 	}
+	return stores, call
+}
+func TestDeclaredDataReplayAndRevisionFencing(t *testing.T) {
+	rscKey := "snapshot-1"
+	stores, call := protocolFixture(t, &rscKey)
 	var created struct {
 		Strategy   struct{ ID string }
 		Credential struct{ Token string }

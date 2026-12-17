@@ -1,6 +1,7 @@
 package telemetry
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
@@ -106,6 +108,7 @@ func (s *Service) declared(w http.ResponseWriter, r *http.Request, agent strateg
 			capabilities[row.ControlID] = *d.Capability
 		}
 	}
+	var evidence []declaredWrite
 	writes := make([]declaredWrite, 0, len(records))
 	var ack Ack
 	for i, raw := range records {
@@ -120,7 +123,7 @@ func (s *Service) declared(w http.ResponseWriter, r *http.Request, agent strateg
 			continue
 		}
 		if !metricName.MatchString(record.ID) || !record.Associations.Valid() ||
-			record.ObservedAt < now.Add(-backfillWindow).UnixMilli() || record.ObservedAt > now.Add(2*time.Minute).UnixMilli() {
+			record.ObservedAt <= 0 || (capability.Trading == nil || kind != "event") && record.ObservedAt < now.Add(-backfillWindow).UnixMilli() || record.ObservedAt > now.Add(2*time.Minute).UnixMilli() {
 			ack.add(i, "invalid record ID, association or observation timestamp")
 			continue
 		}
@@ -134,7 +137,28 @@ func (s *Service) declared(w http.ResponseWriter, r *http.Request, agent strateg
 			return
 		}
 		record.Value = value
-		writes = append(writes, declaredWrite{record, revision, now.UnixMilli(), capability.History, capability.Kind, i})
+		item := declaredWrite{record, revision, now.UnixMilli(), capability.History, capability.Kind, i}
+		if capability.Trading != nil && kind == "event" {
+			if err := item.record.Associations.bind(value); err != nil {
+				ack.add(i, err.Error())
+				continue
+			}
+			evidence = append(evidence, item)
+		} else {
+			writes = append(writes, item)
+		}
+	}
+	if len(evidence) > 0 {
+		saved, err := s.saveEvidence(r, agent, evidence, capabilities)
+		if errors.Is(err, control.ErrRegistryChanged) {
+			httpapi.Error(w, 409, "registry_changed", "Republish capabilities")
+			return
+		}
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		ack.merge(saved)
 	}
 	if len(writes) > 0 {
 		if _, err := strategy.Authorize(ctx, q, r.Header.Get("Authorization"), strategy.ReportScope); err != nil {
@@ -269,7 +293,15 @@ func (s *Service) latestDeclared(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, item)
 	}
-	httpapi.JSON(w, http.StatusOK, items)
+	events, err := evidenceRecords(ctx, s.stores.Control.Read, `seq IN (
+ SELECT (SELECT e.seq FROM trading_events e WHERE e.strategy_id=? AND e.capability_id=j.key
+ AND e.revision BETWEEN json_extract(j.value,'$[0]') AND json_extract(j.value,'$[1]')
+ ORDER BY observed_at DESC,record_id DESC,revision DESC LIMIT 1) FROM json_each(?) j)`, id, string(bounds))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	httpapi.JSON(w, http.StatusOK, append(items, events...))
 }
 
 func (s *Service) replayDeclared(w http.ResponseWriter, r *http.Request) {
@@ -344,7 +376,17 @@ func (s *Service) replayDeclared(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, item)
 	}
-	httpapi.JSON(w, http.StatusOK, items)
+	events, err := evidenceRecords(ctx, s.stores.Control.Read, `strategy_id=? AND capability_id=? AND observed_at>=? AND observed_at<?
+ AND (observed_at,record_id,revision)<(?,?,?) ORDER BY observed_at DESC,record_id DESC,revision DESC LIMIT ?`, id, capability, start, end, cursorAt, cursorID, cursorRevision, limit)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	items = append(items, events...)
+	slices.SortFunc(items, func(a, b declaredView) int {
+		return cmp.Or(cmp.Compare(b.ObservedAt, a.ObservedAt), cmp.Compare(b.ID, a.ID), cmp.Compare(b.Revision, a.Revision))
+	})
+	httpapi.JSON(w, http.StatusOK, items[:min(int(limit), len(items))])
 }
 
 var metricName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,95}$`)

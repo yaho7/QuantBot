@@ -62,6 +62,20 @@ func (s *Service) related(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items := make([]associatedRecord, 0, len(trades)+len(samples)+len(resources))
+	// key is from the closed allowlist above. Literal paths allow expression indexes.
+	events, err := evidenceRecords(ctx, s.stores.Control.Read, `strategy_id=? AND json_extract(links,'$.`+key+`')=? ORDER BY occurred_at DESC,seq DESC LIMIT 50`, id, value)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	for _, event := range events {
+		links, err := json.Marshal(event.Associations)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		items = append(items, associatedRecord{ID: event.ID, CapabilityID: event.CapabilityID, ObservedAt: event.ObservedAt, ReceivedAt: event.ReceivedAt, Revision: event.Revision, Value: event.Value, Associations: links})
+	}
 	for _, resource := range resources {
 		items = append(items, associatedRecord{ID: resource.ResourceID, CapabilityID: resource.CapabilityID,
 			ObservedAt: resource.ObservedAt, ReceivedAt: resource.ReceivedAt, Revision: resource.Revision,
