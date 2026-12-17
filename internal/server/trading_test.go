@@ -48,6 +48,19 @@ func TestDurableExecutionEvidence(t *testing.T) {
 			t.Fatal(path)
 		}
 	}
+	for _, path := range []string{"/trading/accounts", "/trading/feed?view=resources"} {
+		if !strings.Contains(call("GET", path, "", "", 200).Body.String(), "123.000000000000000001") {
+			t.Fatal(path)
+		}
+	}
+	rows := call("GET", "/trading/feed?view=fills&account=desk:one&order=o", "", "", 200).Body.String()
+	if !strings.Contains(rows, "event2") || strings.Contains(rows, "event1") {
+		t.Fatal(rows)
+	}
+	if strings.Contains(call("GET", "/trading/feed?environment=live", "", "", 200).Body.String(), "event2") {
+		t.Fatal("cross environment")
+	}
+	call("GET", "/trading/feed?limit=500", "", "", 400)
 	var n int
 	if err := stores.Metrics.Read.QueryRow("SELECT COUNT(*) FROM capability_samples WHERE capability_id='ledger'").Scan(&n); err != nil || n != 0 {
 		t.Fatal(err, n)
