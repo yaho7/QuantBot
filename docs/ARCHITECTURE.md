@@ -68,3 +68,36 @@ No upstream code or assets were copied during this review. Record file-level sou
 | santhosh-tekuri/jsonschema v6 | Compile the same JSON Schema distributed to Agent developers and used for server-side validation | Apache-2.0 |
 | tx7do/go-utils/notify | Telegram delivery plus signed Feishu/Lark, WeCom and DingTalk webhooks | MIT. QuantBot validates send destinations and platform receipts. |
 | dnd-kit, Sonner, Zod, Playwright | Accessible reordering, notifications, validation, browser testing | MIT, MIT, MIT, Apache-2.0 |
+
+## Trading monitor review · baseline 94bb23e
+
+The registry already owns typing, presentation and revision fences. Report-only
+workers cannot impersonate the publisher. Keep the existing short sessions,
+command state machine, audit, isolated Sandbox, layout, host diagnostics,
+theme bridge, WAL stores, bounded metric batches and SSE invalidations.
+The current console shows one selected strategy's equity. Summing those
+observations would count shared accounts repeatedly. A resource batch can
+advance while an individual item's timestamp regresses. Declared event
+history expires in metrics.db and cannot serve as a permanent fill ledger.
+The original trade_events CHECK and unique fill index encode the legacy
+four-kind report contract, with no representation of fee corrections.
+
+Extend capability metadata in place. Validate profile observations before
+commit, use resource_items for current account and strategy facts, and
+store profile events once in control.db with stable identity across boots.
+Keep metric history in metrics.db. Preserve all pre-profile data without
+inferring ownership, currency, environment or execution evidence. Apply
+additive migrations on startup. Keep filters and projections behind the
+browser session and actions behind the existing trusted command flow.
+
+### [QuantDinger reference](https://github.com/OpenByteInc/QuantDinger/tree/0ccd08856802aa7c71bd8f505dfa2d568ebe78a6/backend_api_python/app)
+
+Apache-2.0 repository. Design study only, no source or assets incorporated.
+Paths below are relative to backend_api_python/app.
+
+| Call sites and sources | Design decision |
+| --- | --- |
+| routes/strategy_account_routes.py → services/live_trading/account_snapshot.py, account_positions.py, account_risk.py and capabilities.py | Separate account observations from strategy allocation. Only consume declared information. |
+| routes/strategy_positions_routes.py and strategy_position_ownership_routes.py → live_trading/position_ownership.py and strategy_position_sync.py | Show reported differences and local locks. Leave ownership repair and synchronization to the external engine. |
+| routes/strategy_ledger_routes.py, services/execution_streams/{events,fill_snapshot,repository,processor}.py, pending_orders/{broker_order_status,fee_reconciliation,fill_records}.py and live_trading/{fill_evidence,fill_accounting}.py | Require positive execution evidence, separate cumulative observations from deltas and replace corrected evidence by version. Do not import execution workers. |
+| routes/strategy_deviation_routes.py → services/dry_run_deviation.py, observability/trading.py and services/portfolio_monitor_report.py | Normalize slippage direction and group by explicit benchmark. Use observed prices only. Keep reports as structured data. |
