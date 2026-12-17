@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 )
@@ -21,19 +20,23 @@ type api struct {
 
 func (a *api) request(ctx context.Context, method, path, token, key string, input any) (*http.Response, error) {
 	var body io.Reader
-	if input != nil {
+	contentType := "application/json"
+	if zip, ok := input.([]byte); ok {
+		body = bytes.NewReader(zip)
+		contentType = "application/zip"
+	} else if input != nil {
 		payload, err := json.Marshal(input)
 		if err != nil {
 			return nil, err
 		}
 		body = bytes.NewReader(payload)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, a.origin+apiPath(path), body)
+	req, err := http.NewRequestWithContext(ctx, method, a.origin+"/api"+path, body)
 	if err != nil {
 		return nil, err
 	}
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", contentType)
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -129,9 +132,24 @@ func (r *requests) call(a *api, ctx context.Context, name, method, path, token, 
 	return code, err
 }
 
-func apiPath(path string) string {
-	if strings.HasPrefix(path, "/agent/") {
-		return "/api" + path
+// Install the actual bundled optional theme outside the timed workload.
+func (a *api) installLyra(ctx context.Context) error {
+	req, err := http.NewRequestWithContext(ctx, "GET", a.origin+"/lyra-theme.zip", nil)
+	if err != nil {
+		return err
 	}
-	return "/api" + path
+	res, err := a.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("fetch Lyra: %s", res.Status)
+	}
+	zip, err := io.ReadAll(io.LimitReader(res.Body, 12<<20+1))
+	if err != nil {
+		return err
+	}
+	_, err = a.call(ctx, "POST", "/admin/themes", "", "", zip, nil)
+	return err
 }

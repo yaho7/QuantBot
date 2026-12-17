@@ -119,6 +119,11 @@ func run(o options) error {
 	if err := client.setup(ctx); err != nil {
 		return err
 	}
+	if o.themes > 0 {
+		if err := client.installLyra(ctx); err != nil {
+			return err
+		}
+	}
 	w := &workload{api: client, stats: requests{byName: make(map[string][]time.Duration)}}
 	var agents []agent
 	for i := 0; i < o.agents; i++ {
@@ -210,7 +215,7 @@ func run(o options) error {
 		workers.Go(func() {
 			run(func() error {
 				for i := range o.themes {
-					id := []string{"classic", "lumina"}[i%2]
+					id := []string{"lyra", "classical"}[i%2]
 					if err := w.themeCycle(ctx, id); err != nil {
 						return err
 					}
