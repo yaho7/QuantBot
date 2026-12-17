@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/yaho7/QuantBot/internal/control"
+	"github.com/yaho7/QuantBot/internal/notification"
 	"github.com/yaho7/QuantBot/internal/realtime"
 	"github.com/yaho7/QuantBot/internal/storage"
 	"github.com/yaho7/QuantBot/internal/storage/controldb"
 	"github.com/yaho7/QuantBot/internal/strategy"
 	"net/http"
+	"strings"
 )
 
 // Copy only explicit IDs. Never infer ownership or join on a title or symbol.
@@ -75,6 +77,9 @@ func (s *Service) saveEvidence(r *http.Request, agent strategy.Agent, writes []d
 				return err
 			}
 			if n == 1 {
+				if err := monitorTrading(ctx, tx, agent, semantic, rec.Value, string(links), data.Occurred, w.receivedAt); err != nil {
+					return err
+				}
 				ack.Inserted++
 				continue
 			}
@@ -98,6 +103,7 @@ func (s *Service) saveEvidence(r *http.Request, agent strategy.Agent, writes []d
 	if err == nil && ack.Inserted > 0 {
 		s.notify.Emit(agent.StrategyID, realtime.Telemetry)
 		s.notify.Emit(agent.StrategyID, realtime.Trading)
+		s.notify.Emit(agent.StrategyID, realtime.Alerts)
 	}
 	return ack, err
 }
@@ -122,4 +128,38 @@ func evidenceRecords(ctx context.Context, db *sql.DB, where string, args ...any)
 		result = append(result, v)
 	}
 	return result, rows.Err()
+}
+
+func monitorTrading(ctx context.Context, tx *sql.Tx, agent strategy.Agent, semantic string, value json.RawMessage, links string, at, now int64) error {
+	if semantic != "order_event" && semantic != "incident" && semantic != "reconciliation" {
+		return nil
+	}
+	var v struct{ Status, Code, Severity string }
+	if err := json.Unmarshal(value, &v); err != nil {
+		return err
+	}
+	var ids Associations
+	if err := json.Unmarshal([]byte(links), &ids); err != nil {
+		return err
+	}
+	o := notification.Observation{Strategy: agent.StrategyID, Instance: agent.InstanceID, At: at, Links: links, Code: v.Code, Severity: v.Severity, Open: v.Status == "open"}
+	switch semantic {
+	case "order_event":
+		if v.Status != "unknown" && v.Status != "rejected" {
+			return nil
+		}
+		o.Code = "order_" + v.Status
+		o.Severity = "warning"
+		o.Open = true
+	case "reconciliation":
+		if v.Status != "mismatch" && v.Status != "consistent" {
+			return nil
+		}
+		o.Code = "position_mismatch"
+		o.Open = v.Status == "mismatch"
+		o.Severity = "critical"
+	}
+	o.Key = strings.Join([]string{semantic, o.Code, ids.AccountID, ids.InstrumentID, ids.PositionID, ids.OrderID}, "|")
+	_, err := notification.Observe(ctx, tx, o, now)
+	return err
 }

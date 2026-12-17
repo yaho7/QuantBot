@@ -155,6 +155,7 @@ func (s *Service) updateResource(w http.ResponseWriter, r *http.Request, agent s
 		if !ack.Duplicate {
 			s.notify.Emit(agent.StrategyID, realtime.Telemetry)
 			s.notify.Emit(agent.StrategyID, realtime.Trading)
+			s.notify.Emit(agent.StrategyID, realtime.Alerts)
 		}
 		httpapi.JSON(w, 200, ack)
 	}
@@ -279,6 +280,11 @@ func applyResource(ctx context.Context, tx *sql.Tx, agent strategy.Agent, capabi
 		at := input.ObservedAt
 		if item.ObservedAt != nil {
 			at = *item.ObservedAt
+		}
+		if capability.Trading != nil {
+			if err := monitorTrading(ctx, tx, agent, capability.Trading.Semantic, item.Value, string(links), at, receivedAt); err != nil {
+				return first, err
+			}
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO resource_items VALUES(?,?,?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(strategy_id,capability_id,since_revision,resource_id) DO UPDATE SET

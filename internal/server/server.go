@@ -69,6 +69,7 @@ func Serve(ctx context.Context, cfg config.Config) (err error) {
 	var maintained sync.WaitGroup
 	maintained.Go(func() { sandboxes.Maintain(maintenance) })
 	maintained.Go(func() { notifications.Run(maintenance) })
+	maintained.Go(func() { notifications.MonitorPresence(maintenance, events.Publish) })
 	maintained.Go(func() { events.Run(maintenance) })
 	maintained.Go(func() { commands.Maintain(maintenance) })
 	maintained.Go(func() { performance.Maintain(maintenance) })
