@@ -10,6 +10,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/quantbot/ ./cmd/quantbot/
+COPY agent/*.go ./agent/
 COPY internal/ ./internal/
 COPY web/embed.go ./web/
 COPY --from=frontend /src/web/dist/ ./web/dist/
