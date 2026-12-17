@@ -81,7 +81,24 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		definitions[id] = string(body)
 	}
 	var revision int64
-	err = s.agentTransaction(r, func(ctx context.Context, q *controldb.Queries, agent strategy.Agent) error {
+	resources := make(map[string]int64)
+	err = s.agentTransaction(r, func(ctx context.Context, q *controldb.Queries, agent strategy.Agent, tx *sql.Tx) error {
+		checkpoints := func() error {
+			rows, err := tx.QueryContext(ctx, `SELECT capability_id,resource_revision FROM resource_collections WHERE strategy_id=?`, agent.StrategyID)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var id string
+				var rev int64
+				if err := rows.Scan(&id, &rev); err != nil {
+					return err
+				}
+				resources[id] = rev
+			}
+			return rows.Err()
+		}
 		strategyRow, err := q.GetStrategy(ctx, agent.StrategyID)
 		if err != nil {
 			return err
@@ -113,7 +130,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		sameBoot := sameOwner && registry.BootID == agent.BootID
 		if sameBoot && identicalRegistry(saved, definitions) &&
 			(*input.Revision == revision || *input.Revision == revision-1) {
-			return nil
+			return checkpoints()
 		}
 		if revision != *input.Revision {
 			return ErrRegistryChanged
@@ -166,6 +183,9 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
+		if err := checkpoints(); err != nil {
+			return err
+		}
 		details := fmt.Sprintf(`{"revision":%d,"count":%d}`, revision, len(capabilities))
 		return q.AppendAudit(ctx, controldb.AppendAuditParams{
 			At: time.Now().UnixMilli(), Actor: "agent:" + agent.InstanceID, Action: "control.registry_changed",
@@ -176,7 +196,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	httpapi.JSON(w, http.StatusOK, map[string]int64{"revision": revision})
+	httpapi.JSON(w, http.StatusOK, map[string]any{"revision": revision, "resourceRevisions": resources})
 }
 
 func identicalRegistry(saved []controldb.ControlDefinition, definitions map[string]string) bool {
@@ -228,7 +248,7 @@ func (s *Service) state(w http.ResponseWriter, r *http.Request) {
 		seen[state.ID] = true
 	}
 	var updated, duplicate, stale int
-	err := s.agentTransaction(r, func(ctx context.Context, q *controldb.Queries, agent strategy.Agent) error {
+	err := s.agentTransaction(r, func(ctx context.Context, q *controldb.Queries, agent strategy.Agent, _ *sql.Tx) error {
 		registry, err := q.GetControlRegistry(ctx, agent.StrategyID)
 		if errors.Is(err, sql.ErrNoRows) || err == nil && (registry.Revision != input.Revision ||
 			registry.InstanceID != agent.InstanceID || registry.BootID != agent.BootID) {
@@ -319,7 +339,7 @@ func LoadDefinition(ctx context.Context, q *controldb.Queries, strategyID, id st
 	return definition, err
 }
 
-func (s *Service) agentTransaction(r *http.Request, work func(context.Context, *controldb.Queries, strategy.Agent) error) error {
+func (s *Service) agentTransaction(r *http.Request, work func(context.Context, *controldb.Queries, strategy.Agent, *sql.Tx) error) error {
 	ctx, authorization := r.Context(), r.Header.Get("Authorization")
 	if _, err := strategy.Authorize(ctx, controldb.New(s.store.Read), authorization, strategy.ControlScope); err != nil {
 		return err
@@ -332,7 +352,7 @@ func (s *Service) agentTransaction(r *http.Request, work func(context.Context, *
 			return err
 		}
 		id = agent.StrategyID
-		return work(ctx, q, agent)
+		return work(ctx, q, agent, tx)
 	})
 	if err == nil {
 		s.notify.Emit(id, realtime.Controls)

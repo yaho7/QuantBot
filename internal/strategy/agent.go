@@ -138,6 +138,7 @@ func (s *Service) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var identity Agent
+	var mode string
 	var revision int64
 	err := storage.WithTx(ctx, s.store.Write, func(tx *sql.Tx) error {
 		q := controldb.New(tx)
@@ -166,6 +167,11 @@ func (s *Service) connect(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		target, err := q.GetStrategy(ctx, token.StrategyID)
+		if err != nil {
+			return err
+		}
+		mode = target.Mode
 		registry, err := q.GetControlRegistry(ctx, token.StrategyID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -180,10 +186,11 @@ func (s *Service) connect(w http.ResponseWriter, r *http.Request) {
 	s.notify.Emit(identity.StrategyID, realtime.Status)
 	httpapi.JSON(w, http.StatusCreated, struct {
 		Agent
+		Mode     string `json:"mode"`
 		Session  string `json:"session"`
 		Revision int64  `json:"revision"`
 		RenewAt  *int64 `json:"renewAt"`
-	}{identity, session, revision, renewalAt(now, expiry, s.sessionTTL)})
+	}{identity, mode, session, revision, renewalAt(now, expiry, s.sessionTTL)})
 }
 
 func renewalAt(now time.Time, expiry int64, ttl time.Duration) *int64 {
