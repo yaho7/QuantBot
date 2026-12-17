@@ -181,6 +181,7 @@ test("shared paper balance, partial order, execution and scoped confirmation", a
     }
   }
   await page.getByRole("radio", { name: "成交", exact: true }).click();
+  await expect(page.getByText("9.80392157").first()).toBeVisible();
   await page.getByRole("button", { name: "详情", exact: true }).click();
   await expect(page.getByText("102.10", { exact: true }).last()).toBeVisible();
   await page.getByRole("button", { name: /run7/ }).click();

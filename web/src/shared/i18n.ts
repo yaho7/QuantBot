@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 const messages = {
+  metricLabel: ["统计指标", "Measure"],
   tradeScope: ["操作范围", "Scope"],
   manualExposure: ["涉及人工持仓", "Includes manual holdings"],
   accounts: ["账户", "Accounts"],

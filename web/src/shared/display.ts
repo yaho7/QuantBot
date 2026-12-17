@@ -13,6 +13,13 @@ const kinds: Labels = {
   alert: ["告警", "Alerts"], log: ["日志", "Logs"], command: ["指令", "Commands"],
 };
 const fields: Labels = {
+  count: ["样本", "Samples"], mean: ["平均值", "Mean"], median: ["中位数", "Median"],
+  bps: ["滑点 (bp)", "Slippage (bp)"], spread: ["买卖价差", "Spread"],
+  adverse_cost: ["不利成本", "Adverse cost"], improvement: ["有利价差收益", "Improvement"],
+  submission_ms: ["提交延迟 (ms)", "Submission (ms)"], acknowledgement_ms: ["确认延迟 (ms)", "Acknowledgement (ms)"],
+  fill_ms: ["成交延迟 (ms)", "Fill latency (ms)"], first_fill_ms: ["首笔成交 (ms)", "First fill (ms)"],
+  complete_fill_ms: ["全部成交 (ms)", "Completion (ms)"], fill_rate: ["成交率", "Fill rate"],
+  partial_rate: ["部分成交率", "Partial rate"], rejection_rate: ["拒绝率", "Rejection rate"], cancellation_rate: ["取消率", "Cancellation rate"],
   risk: ["风险", "Risk"], instrument: ["标的", "Instrument"],
   instrument_id: ["标的编号", "Instrument id"],
   trace_id: ["追踪编号", "Trace id"],

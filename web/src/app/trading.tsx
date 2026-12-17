@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { QualityGroup } from "../components/execution-quality";
+import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -32,7 +33,9 @@ import {
 import "../styles/trading.css";
 import { Page } from "./App";
 
+const ExecutionQuality = lazy(() => import("../components/execution-quality"));
 export type TradingRow = {
+  quality?: Record<string, string>;
   id: string;
   strategyId: string;
   strategy: string;
@@ -184,10 +187,12 @@ export function TradingLinks() {
   const { t } = useLanguage();
   return (
     <div className="flex items-center gap-1">
-      {([
-        ["/accounts", "accounts"],
-        ["/orders", "execution"],
-      ] as const).map(([url, name]) => (
+      {(
+        [
+          ["/accounts", "accounts"],
+          ["/orders", "execution"],
+        ] as const
+      ).map(([url, name]) => (
         <Link
           key={url}
           className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -271,7 +276,7 @@ function RowDetail({ row, close }: { row: TradingRow; close: () => void }) {
         <Badge>{t(row.environment)}</Badge> {row.strategy} · {row.instanceId}
       </p>
       <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 text-sm tabular-nums">
-        {Object.entries(row.value).map(([k, v]) => (
+        {Object.entries({ ...row.value, ...row.quality }).map(([k, v]) => (
           <div className="contents" key={k}>
             <dt className="break-words text-muted-foreground">
               {display.field(k)}
@@ -365,7 +370,8 @@ function TradeTable({ rows, kind }: { rows: TradingRow[]; kind: string }) {
                   ].includes(String(v));
                 return (
                   <TableCell
-                    data-label={d.field(k)} className="max-w-64 truncate"
+                    data-label={d.field(k)}
+                    className="max-w-64 truncate"
                     title={value}
                     key={k}
                   >
@@ -411,9 +417,11 @@ export function TradingFeed({
   });
   if (kind !== "events") params.set("semantic", kind);
   const result = useQuery({
-    ...resource<{ rows: TradingRow[]; more: boolean }>(
-      "/trading/feed?" + params,
-    ),
+    ...resource<{
+      rows: TradingRow[];
+      more: boolean;
+      quality?: QualityGroup[];
+    }>("/trading/feed?" + params),
     refetchInterval: view === "resources" && !page ? 15000 : false,
   });
   if (result.error) return <ErrorView error={result.error} />;
@@ -424,6 +432,11 @@ export function TradingFeed({
     <section className="grid min-w-0 gap-3">
       {quiet && <h2>{t("fills")}</h2>}
       <TradeTable rows={rows} kind={kind} />
+      {!quiet && !!result.data.quality?.length && (
+        <Suspense fallback={<Loading />}>
+          <ExecutionQuality groups={result.data.quality} />
+        </Suspense>
+      )}
       {!quiet && (more || page > 0) && (
         <div className="flex justify-end gap-2">
           <Button
@@ -515,7 +528,8 @@ export function Accounts() {
                       >
                         <TableCell>
                           <Button
-                            variant="ghost" data-account=""
+                            variant="ghost"
+                            data-account=""
                             onClick={() => setFocus(key === focus ? "" : key)}
                           >
                             <Badge

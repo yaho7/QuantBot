@@ -15,22 +15,24 @@ import (
 )
 
 type tradingRow struct {
-	ID           string          `json:"id"`
-	StrategyID   string          `json:"strategyId"`
-	Strategy     string          `json:"strategy"`
-	InstanceID   string          `json:"instanceId"`
-	Environment  string          `json:"environment"`
-	Semantic     string          `json:"semantic"`
-	ObservedAt   int64           `json:"observedAt"`
-	ReceivedAt   int64           `json:"receivedAt"`
-	OccurredAt   int64           `json:"occurredAt,omitempty"`
-	Value        json.RawMessage `json:"value"`
-	Associations Associations    `json:"associations"`
-	Stale        bool            `json:"stale"`
+	Quality      map[string]string `json:"quality,omitempty"`
+	ID           string            `json:"id"`
+	StrategyID   string            `json:"strategyId"`
+	Strategy     string            `json:"strategy"`
+	InstanceID   string            `json:"instanceId"`
+	Environment  string            `json:"environment"`
+	Semantic     string            `json:"semantic"`
+	ObservedAt   int64             `json:"observedAt"`
+	ReceivedAt   int64             `json:"receivedAt"`
+	OccurredAt   int64             `json:"occurredAt,omitempty"`
+	Value        json.RawMessage   `json:"value"`
+	Associations Associations      `json:"associations"`
+	Stale        bool              `json:"stale"`
 }
 type tradingPage struct {
-	Rows []tradingRow `json:"rows"`
-	More bool         `json:"more"`
+	Quality []qualityGroup `json:"quality,omitempty"`
+	Rows    []tradingRow   `json:"rows"`
+	More    bool           `json:"more"`
 }
 
 const resourceProjection = `SELECT r.resource_id,s.id,s.name,r.instance_id,s.mode,
@@ -118,7 +120,15 @@ func (s *Service) tradingFeed(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	httpapi.JSON(w, 200, tradingPage{items[:min(len(items), int(limit))], len(items) > int(limit)})
+	page := tradingPage{Rows: items[:min(len(items), int(limit))], More: len(items) > int(limit)}
+	if q.Get("view") == "fills" || q.Get("semantic") == "order" {
+		page.Quality, err = executionQuality(page.Rows)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+	}
+	httpapi.JSON(w, 200, page)
 }
 
 type balance struct {
