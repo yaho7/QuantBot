@@ -19,3 +19,5 @@ quantbot.json
 !/web/dist/**
 
 web/.theme-build/
+
+*.qb-journal*
