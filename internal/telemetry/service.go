@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/mattn/go-sqlite3"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/yaho7/QuantBot/internal/control"
 	"github.com/yaho7/QuantBot/internal/httpapi"
 	"github.com/yaho7/QuantBot/internal/realtime"
 	"github.com/yaho7/QuantBot/internal/storage"
@@ -53,6 +54,10 @@ func (s *Service) RegisterAgent(r chi.Router) {
 }
 
 func (s *Service) RegisterSchema(r chi.Router) {
+	r.Get("/schemas/trading.json", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/schema+json")
+		_, _ = w.Write(control.TradingSchema)
+	})
 	r.Get("/schemas/report.json", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/schema+json")
 		w.Header().Set("Cache-Control", "public, max-age=3600")

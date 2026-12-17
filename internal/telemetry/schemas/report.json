@@ -82,6 +82,12 @@
         "decision_id": {"$ref": "#/$defs/key"},
         "order_id": {"$ref": "#/$defs/key"},
         "command_id": {"$ref": "#/$defs/key"},
+        "instrument_id": {"$ref": "#/$defs/key"},
+        "position_id": {"$ref": "#/$defs/key"},
+        "trade_id": {"$ref": "#/$defs/key"},
+        "fill_id": {"$ref": "#/$defs/key"},
+        "trace_id": {"$ref": "#/$defs/key"},
+        "parent_order_id": {"$ref": "#/$defs/key"},
         "correlation_id": {"$ref": "#/$defs/key"}
       }
     },

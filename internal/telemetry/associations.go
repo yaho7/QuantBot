@@ -28,7 +28,7 @@ type associatedRecord struct {
 func (s *Service) related(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	key, value := query.Get("field"), query.Get("value")
-	if !slices.Contains([]string{"account_id", "symbol", "signal_id", "decision_id", "order_id", "command_id", "correlation_id"}, key) ||
+	if !slices.Contains([]string{"account_id", "symbol", "signal_id", "decision_id", "order_id", "command_id", "correlation_id", "instrument_id", "position_id", "trade_id", "fill_id", "trace_id", "parent_order_id"}, key) ||
 		!metricName.MatchString(value) {
 		httpapi.Error(w, http.StatusBadRequest, "invalid_association", "Provide a supported association field and an explicit ID")
 		return

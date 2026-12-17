@@ -4,6 +4,19 @@
   "title": "QuantBot Agent request schemas",
   "$comment": "Select the $defs entry for the endpoint. Registered schemas, exact decimal constraints, current revision, permissions and observation windows are validated by the server.",
   "$defs": {
+    "trading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "semantic"],
+      "properties": {
+        "version": {"const": 1},
+        "semantic": {"$ref": "#/$defs/capabilityId"},
+        "account_id": {"$ref": "#/$defs/recordId"},
+        "environment": {"enum": ["live", "paper"]},
+        "scope": {"type":"string", "minLength":1, "maxLength":160},
+        "includes_manual": {"type":"boolean"}
+      }
+    },
     "session": {
       "type": "object",
       "additionalProperties": false,
@@ -41,6 +54,7 @@
         "writable": {"type": "boolean"},
         "command": {"$ref": "#/$defs/capabilityId"},
         "input_schema": {"$ref": "#/$defs/valueSchema"},
+        "trading": {"$ref": "#/$defs/trading"},
         "value_schema": {"$ref": "#/$defs/valueSchema"},
         "risk": {"enum": ["low", "medium", "high", "critical"]},
         "confirm": {"type": "boolean"},
@@ -70,11 +84,11 @@
         },
         {
           "if": {"properties": {"kind": {"enum": ["resource", "event"]}}},
-          "then": {"properties": {"value_type": {"enum": ["object", "array"]}}, "required": ["value_schema"]}
+          "then": {"properties": {"value_type": {"enum": ["object", "array"]}}}
         },
         {
           "if": {"properties": {"value_type": {"enum": ["object", "array"]}}},
-          "then": {"required": ["value_schema"]}
+          "then": {"oneOf": [{"required": ["value_schema"]}, {"required": ["trading"]}]}
         },
         {
           "if": {"properties": {"kind": {"not": {"enum": ["parameter", "action"]}}}},
@@ -377,6 +391,12 @@
         "decision_id": {"$ref": "#/$defs/recordId"},
         "order_id": {"$ref": "#/$defs/recordId"},
         "command_id": {"$ref": "#/$defs/recordId"},
+        "instrument_id": {"$ref": "#/$defs/recordId"},
+        "position_id": {"$ref": "#/$defs/recordId"},
+        "trade_id": {"$ref": "#/$defs/recordId"},
+        "fill_id": {"$ref": "#/$defs/recordId"},
+        "trace_id": {"$ref": "#/$defs/recordId"},
+        "parent_order_id": {"$ref": "#/$defs/recordId"},
         "correlation_id": {"$ref": "#/$defs/recordId"}
       }
     },

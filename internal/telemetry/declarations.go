@@ -23,6 +23,13 @@ import (
 )
 
 type Associations struct {
+	InstrumentID  string `json:"instrument_id,omitempty"`
+	PositionID    string `json:"position_id,omitempty"`
+	TradeID       string `json:"trade_id,omitempty"`
+	FillID        string `json:"fill_id,omitempty"`
+	TraceID       string `json:"trace_id,omitempty"`
+	ParentOrderID string `json:"parent_order_id,omitempty"`
+
 	AccountID     string `json:"account_id,omitempty"`
 	Symbol        string `json:"symbol,omitempty"`
 	SignalID      string `json:"signal_id,omitempty"`
@@ -33,7 +40,7 @@ type Associations struct {
 }
 
 func (a Associations) Valid() bool {
-	for _, id := range [...]string{a.AccountID, a.Symbol, a.SignalID, a.DecisionID, a.OrderID, a.CommandID, a.CorrelationID} {
+	for _, id := range [...]string{a.AccountID, a.Symbol, a.SignalID, a.DecisionID, a.OrderID, a.CommandID, a.CorrelationID, a.InstrumentID, a.PositionID, a.TradeID, a.FillID, a.TraceID, a.ParentOrderID} {
 		if id != "" && !metricName.MatchString(id) {
 			return false
 		}

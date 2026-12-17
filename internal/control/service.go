@@ -82,6 +82,15 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	}
 	var revision int64
 	err = s.agentTransaction(r, func(ctx context.Context, q *controldb.Queries, agent strategy.Agent) error {
+		strategyRow, err := q.GetStrategy(ctx, agent.StrategyID)
+		if err != nil {
+			return err
+		}
+		for _, cap := range capabilities {
+			if t := cap.Trading; t != nil && (t.Semantic == "account_snapshot" || t.Environment != "") && t.Environment != strategyRow.Mode {
+				return invalidInput("Trading environment must match the strategy mode")
+			}
+		}
 		registry, err := q.GetControlRegistry(ctx, agent.StrategyID)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err

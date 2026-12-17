@@ -14,6 +14,7 @@ import (
 )
 
 type Capability struct {
+	Trading      *Trading     `json:"trading,omitempty"`
 	ID           string       `json:"id"`
 	Kind         string       `json:"kind"`
 	Title        string       `json:"title"`
@@ -101,7 +102,10 @@ func (c Capability) Validate() error {
 	if c.ValueSchema != nil && (c.ValueSchema.Type != c.ValueType || !c.Constraints.empty()) {
 		return errors.New("value_schema must match value_type and own its constraints")
 	}
-	if err := c.schema().validate(0); err != nil {
+	if err := c.validateTrading(); err != nil {
+		return err
+	}
+	if err := c.schema().validate(0); err != nil && !c.tradingObject() {
 		return err
 	}
 	if c.InputSchema != nil {
@@ -263,6 +267,9 @@ func (c Capability) Definition() Definition {
 }
 
 func (c Capability) ValidateValue(raw json.RawMessage, actual bool) error {
+	if c.tradingObject() {
+		return c.Trading.validateObject(raw)
+	}
 	if c.Kind == "action" && actual {
 		if bytes.Equal(raw, []byte("null")) {
 			return nil
@@ -452,7 +459,7 @@ func resolveCapabilities(items []Capability) (map[string]Capability, error) {
 		}
 		if item.Kind == "parameter" && item.Command != "" && item.Command != item.ID {
 			action, ok := capabilities[item.Command]
-			if !item.Writable || !ok || action.Kind != "action" || len(action.AtomicBatch) != 0 {
+			if !item.Writable || !ok || action.Kind != "action" || action.Trading != nil || len(action.AtomicBatch) != 0 {
 				return nil, fmt.Errorf("parameter %q must link to a declared action", item.ID)
 			}
 		}
@@ -474,7 +481,7 @@ func canPreserveState(previous string, current Capability) (bool, error) {
 		return false, err
 	}
 	old := definition.Capability
-	if old == nil || old.Kind != current.Kind || old.Unit != current.Unit {
+	if old == nil || old.Kind != current.Kind || old.Unit != current.Unit || !reflect.DeepEqual(old.Trading, current.Trading) {
 		return false, nil
 	}
 	if current.Kind == "action" && (old.Command != current.Command ||
