@@ -15,6 +15,7 @@ import (
 )
 
 type associatedRecord struct {
+	OccurredAt   int64           `json:"occurredAt,omitempty"`
 	ID           string          `json:"id"`
 	Kind         string          `json:"kind,omitempty"`
 	CapabilityID string          `json:"capabilityId,omitempty"`
@@ -29,7 +30,7 @@ func (s *Service) related(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	key, value := query.Get("field"), query.Get("value")
 	if !slices.Contains([]string{"account_id", "symbol", "signal_id", "decision_id", "order_id", "command_id", "correlation_id", "instrument_id", "position_id", "trade_id", "fill_id", "trace_id", "parent_order_id"}, key) ||
-		!metricName.MatchString(value) {
+		!validLink(key, value) {
 		httpapi.Error(w, http.StatusBadRequest, "invalid_association", "Provide a supported association field and an explicit ID")
 		return
 	}
@@ -74,7 +75,7 @@ func (s *Service) related(w http.ResponseWriter, r *http.Request) {
 			writeError(w, err)
 			return
 		}
-		items = append(items, associatedRecord{ID: event.ID, CapabilityID: event.CapabilityID, ObservedAt: event.ObservedAt, ReceivedAt: event.ReceivedAt, Revision: event.Revision, Value: event.Value, Associations: links})
+		items = append(items, associatedRecord{ID: event.ID, OccurredAt: event.OccurredAt, CapabilityID: event.CapabilityID, ObservedAt: event.ObservedAt, ReceivedAt: event.ReceivedAt, Revision: event.Revision, Value: event.Value, Associations: links})
 	}
 	for _, resource := range resources {
 		items = append(items, associatedRecord{ID: resource.ResourceID, CapabilityID: resource.CapabilityID,
@@ -95,7 +96,7 @@ func (s *Service) related(w http.ResponseWriter, r *http.Request) {
 		items = append(items, item)
 	}
 	slices.SortStableFunc(items, func(a, b associatedRecord) int {
-		if order := cmp.Compare(b.ObservedAt, a.ObservedAt); order != 0 {
+		if order := cmp.Compare(cmp.Or(b.OccurredAt, b.ObservedAt), cmp.Or(a.OccurredAt, a.ObservedAt)); order != 0 {
 			return order
 		}
 		return cmp.Compare(b.ID, a.ID)

@@ -40,6 +40,7 @@ func (a *Associations) bind(raw json.RawMessage) error {
 func (s *Service) saveEvidence(r *http.Request, agent strategy.Agent, writes []declaredWrite, caps map[string]control.Capability) (Ack, error) {
 	ctx := r.Context()
 	var ack Ack
+	var alert bool
 	err := storage.WithTx(ctx, s.stores.Control.Write, func(tx *sql.Tx) error {
 		q := controldb.New(tx)
 		current, err := strategy.Authorize(ctx, q, r.Header.Get("Authorization"), strategy.ReportScope)
@@ -77,6 +78,7 @@ func (s *Service) saveEvidence(r *http.Request, agent strategy.Agent, writes []d
 				return err
 			}
 			if n == 1 {
+				alert = alert || semantic == "incident" || semantic == "order_event"
 				if err := monitorTrading(ctx, tx, agent, semantic, rec.Value, string(links), data.Occurred, w.receivedAt); err != nil {
 					return err
 				}
@@ -103,13 +105,15 @@ func (s *Service) saveEvidence(r *http.Request, agent strategy.Agent, writes []d
 	if err == nil && ack.Inserted > 0 {
 		s.notify.Emit(agent.StrategyID, realtime.Telemetry)
 		s.notify.Emit(agent.StrategyID, realtime.Trading)
-		s.notify.Emit(agent.StrategyID, realtime.Alerts)
+		if alert {
+			s.notify.Emit(agent.StrategyID, realtime.Alerts)
+		}
 	}
 	return ack, err
 }
 
 func evidenceRecords(ctx context.Context, db *sql.DB, where string, args ...any) ([]declaredView, error) {
-	rows, err := db.QueryContext(ctx, `SELECT record_id,capability_id,observed_at,value,links,revision,received_at,instance_id,boot_id FROM trading_events WHERE `+where, args...)
+	rows, err := db.QueryContext(ctx, `SELECT record_id,capability_id,observed_at,occurred_at,value,links,revision,received_at,instance_id,boot_id FROM trading_events WHERE `+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +122,7 @@ func evidenceRecords(ctx context.Context, db *sql.DB, where string, args ...any)
 	for rows.Next() {
 		var v declaredView
 		var value, links string
-		if err := rows.Scan(&v.ID, &v.CapabilityID, &v.ObservedAt, &value, &links, &v.Revision, &v.ReceivedAt, &v.InstanceID, &v.BootID); err != nil {
+		if err := rows.Scan(&v.ID, &v.CapabilityID, &v.ObservedAt, &v.OccurredAt, &value, &links, &v.Revision, &v.ReceivedAt, &v.InstanceID, &v.BootID); err != nil {
 			return nil, err
 		}
 		v.Value = json.RawMessage(value)

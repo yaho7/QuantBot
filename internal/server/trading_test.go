@@ -39,9 +39,15 @@ func TestDurableExecutionEvidence(t *testing.T) {
 	if !strings.Contains(call("PUT", "/agent/capabilities", tradingRegistry, token, 200).Body.String(), `"inventory":1`) {
 		t.Fatal("missing checkpoint")
 	}
+	key = "sync"
+	staleSync := strings.Replace(strings.Replace(snapshot, `"resourceRevision":0`, `"resourceRevision":1`, 1), `"equity":`, `"synced_at":1,"equity":`, 1)
+	call("PUT", "/agent/resources/inventory", staleSync, token, 200)
+	if !strings.Contains(call("GET", "/trading/accounts", "", "", 200).Body.String(), `"status":"stale"`) {
+		t.Fatal("old sync reported fresh")
+	}
 	key = "stale"
-	call("PUT", "/agent/resources/inventory", strings.Replace(strings.Replace(snapshot, `"resourceRevision":0`, `"resourceRevision":1`, 1), `"value":`, fmt.Sprintf(`"observedAt":%d,"value":`, now-1), 1), token, 409)
-	fill := fmt.Sprintf(`{"revision":1,"records":[{"id":"event1","capabilityId":"ledger","observedAt":%d,"associations":{"trace_id":"trace"},"value":{"account_id":"desk:one","order_id":"o","instrument_id":"i","fill_id":"f","quantity_type":"incremental","side":"buy","version":1,"fill_quantity":"0.001","fill_price":"1.2","occurred_at":%d,"source":"feed"}}]}`, now, now)
+	call("PUT", "/agent/resources/inventory", strings.Replace(strings.Replace(snapshot, `"resourceRevision":0`, `"resourceRevision":2`, 1), `"value":`, fmt.Sprintf(`"observedAt":%d,"value":`, now-1), 1), token, 409)
+	fill := fmt.Sprintf(`{"revision":1,"records":[{"id":"event1","capabilityId":"ledger","observedAt":%d,"associations":{"trace_id":"trace","command_id":"_abcdefghijklmnopqrstuvwxyz12345"},"value":{"account_id":"desk:one","order_id":"o","instrument_id":"i","fill_id":"f","quantity_type":"incremental","side":"buy","version":1,"fill_quantity":"0.001","fill_price":"1.2","occurred_at":%d,"source":"feed"}}]}`, now, now)
 	call("POST", "/agent/events", fill, token, 200)
 	retry := strings.Replace(fill, "event1", "event2", 1)
 	if !strings.Contains(call("POST", "/agent/events", retry, token, 200).Body.String(), `"duplicate":1`) {
@@ -49,7 +55,7 @@ func TestDurableExecutionEvidence(t *testing.T) {
 	}
 	call("POST", "/agent/events", strings.Replace(retry, "0.001", "5", 1), token, 422)
 	call("POST", "/agent/events", strings.Replace(retry, `"version":1`, `"version":2,"fees":"0.02","fee_currency":"USD","fee_status":"known"`, 1), token, 200)
-	for _, path := range []string{"/capabilities/ledger/history", "/related?field=trace_id&value=trace", "/capability-data"} {
+	for _, path := range []string{"/capabilities/ledger/history", "/related?field=trace_id&value=trace", "/related?field=command_id&value=_abcdefghijklmnopqrstuvwxyz12345", "/capability-data"} {
 		if !strings.Contains(call("GET", "/strategies/"+id+path, "", "", 200).Body.String(), "fee_currency") {
 			t.Fatal(path)
 		}

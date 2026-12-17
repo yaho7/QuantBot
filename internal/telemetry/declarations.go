@@ -41,13 +41,19 @@ type Associations struct {
 	CorrelationID string `json:"correlation_id,omitempty"`
 }
 
+// Command IDs are raw URL-safe base64 and may start with - or _.
+var commandLink = regexp.MustCompile(`^[A-Za-z0-9_-]{32}$`)
+
+func validLink(field, id string) bool {
+	return metricName.MatchString(id) || field == "command_id" && commandLink.MatchString(id)
+}
 func (a Associations) Valid() bool {
-	for _, id := range [...]string{a.AccountID, a.Symbol, a.SignalID, a.DecisionID, a.OrderID, a.CommandID, a.CorrelationID, a.InstrumentID, a.PositionID, a.TradeID, a.FillID, a.TraceID, a.ParentOrderID} {
+	for _, id := range [...]string{a.AccountID, a.Symbol, a.SignalID, a.DecisionID, a.OrderID, a.CorrelationID, a.InstrumentID, a.PositionID, a.TradeID, a.FillID, a.TraceID, a.ParentOrderID} {
 		if id != "" && !metricName.MatchString(id) {
 			return false
 		}
 	}
-	return true
+	return a.CommandID == "" || validLink("command_id", a.CommandID)
 }
 
 type declaredRecord struct {
@@ -224,6 +230,7 @@ func writeDeclared(ctx context.Context, q *metricsdb.Queries, agent strategy.Age
 }
 
 type declaredView struct {
+	OccurredAt int64 `json:"occurredAt,omitempty"`
 	declaredRecord
 	Revision   int64  `json:"revision"`
 	ReceivedAt int64  `json:"receivedAt"`

@@ -81,7 +81,7 @@
         "signal_id": {"$ref": "#/$defs/key"},
         "decision_id": {"$ref": "#/$defs/key"},
         "order_id": {"$ref": "#/$defs/key"},
-        "command_id": {"$ref": "#/$defs/key"},
+        "command_id": {"anyOf":[{"$ref":"#/$defs/key"},{"type":"string","pattern":"^[A-Za-z0-9_-]{32}$"}]},
         "instrument_id": {"$ref": "#/$defs/key"},
         "position_id": {"$ref": "#/$defs/key"},
         "trade_id": {"$ref": "#/$defs/key"},

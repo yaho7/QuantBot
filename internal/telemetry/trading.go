@@ -37,7 +37,7 @@ type tradingPage struct {
 
 const resourceProjection = `SELECT r.resource_id,s.id,s.name,r.instance_id,s.mode,
  json_extract(d.definition,'$.capability.trading.semantic'),r.observed_at,r.received_at,0,r.value,r.links,
- r.observed_at + 1000*coalesce(json_extract(d.definition,'$.capability.stale_after_seconds'),60)<=?
+ min(r.observed_at,coalesce(json_extract(r.value,'$.synced_at'),r.observed_at)) + 1000*coalesce(json_extract(d.definition,'$.capability.stale_after_seconds'),60)<=?
  FROM control_definitions d JOIN strategies s ON s.id=d.strategy_id
  JOIN resource_items r ON r.strategy_id=d.strategy_id AND r.capability_id=d.control_id AND r.since_revision=d.since_revision
  WHERE s.archived_at IS NULL AND json_extract(d.definition,'$.capability.trading.version')=1`

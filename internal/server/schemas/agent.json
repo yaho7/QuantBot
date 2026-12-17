@@ -390,7 +390,7 @@
         "signal_id": {"$ref": "#/$defs/recordId"},
         "decision_id": {"$ref": "#/$defs/recordId"},
         "order_id": {"$ref": "#/$defs/recordId"},
-        "command_id": {"$ref": "#/$defs/recordId"},
+        "command_id": {"anyOf":[{"$ref":"#/$defs/recordId"},{"type":"string","pattern":"^[A-Za-z0-9_-]{32}$"}]},
         "instrument_id": {"$ref": "#/$defs/recordId"},
         "position_id": {"$ref": "#/$defs/recordId"},
         "trade_id": {"$ref": "#/$defs/recordId"},

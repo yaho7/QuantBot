@@ -114,6 +114,7 @@ func (s *Service) updateResource(w http.ResponseWriter, r *http.Request, agent s
 	fingerprint := auth.Digest(string(changes))
 	capabilityID := chi.URLParam(r, "type")
 	ack := resourceAck{}
+	var profile *control.Trading
 	ctx := r.Context()
 	err = storage.WithTx(ctx, s.stores.Control.Write, func(tx *sql.Tx) error {
 		q := controldb.New(tx)
@@ -142,6 +143,7 @@ func (s *Service) updateResource(w http.ResponseWriter, r *http.Request, agent s
 		if err != nil {
 			return err
 		}
+		profile = definition.Capability.Trading
 		ack, err = applyResource(ctx, tx, current, *definition.Capability, row.SinceRevision, registry.Revision, input, key, fingerprint, string(changes), now)
 		return err
 	})
@@ -154,8 +156,12 @@ func (s *Service) updateResource(w http.ResponseWriter, r *http.Request, agent s
 	default:
 		if !ack.Duplicate {
 			s.notify.Emit(agent.StrategyID, realtime.Telemetry)
-			s.notify.Emit(agent.StrategyID, realtime.Trading)
-			s.notify.Emit(agent.StrategyID, realtime.Alerts)
+			if profile != nil {
+				s.notify.Emit(agent.StrategyID, realtime.Trading)
+				if profile.Semantic == "reconciliation" {
+					s.notify.Emit(agent.StrategyID, realtime.Alerts)
+				}
+			}
 		}
 		httpapi.JSON(w, 200, ack)
 	}
@@ -208,7 +214,8 @@ func applyResource(ctx context.Context, tx *sql.Tx, agent strategy.Agent, capabi
 		}
 		seen[id] = struct{}{}
 	}
-	for _, item := range input.entries() {
+	for i := range input.entries() {
+		item := &input.entries()[i]
 		if _, exists := seen[item.ID]; exists {
 			return first, resourceError{400, "invalid_resource_item", "Repeated or overlapping resource ID"}
 		}
@@ -232,10 +239,21 @@ func applyResource(ctx context.Context, tx *sql.Tx, agent strategy.Agent, capabi
 			if capability.Trading.Semantic == "account_snapshot" && item.ID != item.Associations.AccountID {
 				return first, resourceError{422, "account_identity", "Use account_id as the snapshot item ID"}
 			}
-			var previous int64
-			err := tx.QueryRowContext(ctx, `SELECT observed_at FROM resource_items WHERE strategy_id=? AND capability_id=? AND since_revision=? AND resource_id=?`, append(where, item.ID)...).Scan(&previous)
+			var previous, lastSync int64
+			err := tx.QueryRowContext(ctx, `SELECT observed_at,coalesce(json_extract(value,'$.synced_at'),0) FROM resource_items WHERE strategy_id=? AND capability_id=? AND since_revision=? AND resource_id=?`, append(where, item.ID)...).Scan(&previous, &lastSync)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return first, err
+			}
+			if lastSync > 0 {
+				var account struct {
+					Synced int64 `json:"synced_at"`
+				}
+				if err := json.Unmarshal(item.Value, &account); err != nil {
+					return first, err
+				}
+				if account.Synced > 0 && account.Synced < lastSync {
+					return first, resourceError{409, "stale_resource_item", "Account synchronization time regressed"}
+				}
 			}
 			if at < previous {
 				return first, resourceError{409, "stale_resource_item", "Item predates its last observation"}
@@ -268,11 +286,6 @@ func applyResource(ctx context.Context, tx *sql.Tx, agent strategy.Agent, capabi
 		}
 	}
 	for _, item := range input.entries() {
-		if capability.Trading != nil {
-			if err := item.Associations.bind(item.Value); err != nil {
-				return first, err
-			}
-		}
 		links, err := json.Marshal(item.Associations)
 		if err != nil {
 			return first, err
