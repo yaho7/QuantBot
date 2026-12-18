@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build && npm run build:lyra",
     "typecheck": "tsc -b --noEmit",
-    "test:unit": "node --test tests/layout-defaults.test.mjs",
+    "test:unit": "node --test tests/*.test.mjs",
     "test:e2e": "playwright test",
     "build:lyra": "vite build --config theme-plugins/lyra/vite.config.ts && node scripts/package-lyra-theme.mjs"
   },

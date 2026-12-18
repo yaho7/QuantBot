@@ -336,12 +336,12 @@ export function TradingFeed({
       {["allocation", "strategy_position", "account_position"].includes(
         kind,
       ) && <BalanceBars rows={rows} kind={kind} />}
-      <TradeTable rows={rows} kind={kind} />
       {!quiet && !!result.data.quality?.length && (
         <Suspense fallback={<Loading />}>
           <ExecutionQuality groups={result.data.quality} />
         </Suspense>
       )}
+      <TradeTable rows={rows} kind={kind} />
       {!quiet && (more || page > 0) && (
         <div className="flex justify-end gap-2">
           <Button

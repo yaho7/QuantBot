@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import type { Attention } from "../components/attention-summary";
 import { StrategyTable } from "../components/strategy-table";
 import { lazy, Suspense, memo, useMemo, useState, type ReactNode } from "react";
-import { useQuery, useQueries } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { Link } from "../shared/page-links";
 import {
@@ -22,7 +22,6 @@ import {
 } from "@remixicon/react";
 import {
   resource,
-  type Datum,
   type Strategy,
 } from "../shared/api";
 import { useLanguage } from "../shared/i18n";
@@ -52,13 +51,8 @@ export function Home() {
   const navigate = useNavigate();
   const portfolio = useQuery({ ...balances, enabled: !directory });
   const hasAccounts = !!portfolio.data?.accounts.length;
-  const equitySources = useQueries({
-    queries: !directory && portfolio.isSuccess && !hasAccounts ? rows.map((strategy) =>
-      resource<Datum[]>("/strategies/" + strategy.id + "/telemetry"),
-    ) : [],
-  });
   const featured = rows.find((strategy) => strategy.id === featuredId) ??
-    rows.find((_, index) => equitySources[index]?.data?.some((item) => item.kind === "equity")) ??
+    rows.find(strategy => attention.fleet.data?.[strategy.id]?.equity) ??
     rows.find((strategy) => strategy.online) ?? rows[0];
   const groups = useMemo(
     () => [...new Set(rows.map((s) => s.group).filter(Boolean))].sort(),
@@ -91,6 +85,7 @@ export function Home() {
   if (!directory) return (
     <Page title={t("overview")}>
       <div className="overview-content grid">
+        {attention.fleet.error && <ErrorView error={attention.fleet.error} />}
         {strategies.isPending || portfolio.isPending ? <Loading /> : portfolio.error || hasAccounts ? <PortfolioTotals chart /> : featured ? (
           <PortfolioSnapshot key={featured.id} strategy={featured} picker={(
             <PortfolioPicker strategies={rows} selected={featured} select={setFeaturedId} />

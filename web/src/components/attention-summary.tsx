@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "../shared/page-links";
 import { RiArrowRightUpLine as ArrowUpRight } from "@remixicon/react";
 import { Badge as ShadcnBadge } from "@/components/ui/badge";
@@ -39,15 +39,9 @@ export function useAttention() {
   const waiting = useQuery(resource<Command[]>("/commands?status=confirmation_required"));
   const unknown = useQuery(resource<Command[]>("/commands?status=unknown"));
   const rows = strategies.data ?? [];
-  const online = rows.filter(strategy => strategy.online);
-  const telemetry = useQueries({
-    queries: online.map(strategy => resource<Datum[]>("/strategies/" + strategy.id + "/telemetry")),
-  });
-  const abnormal = new Set(online.filter((_, index) =>
-    telemetry[index]?.data?.some(record => record.kind === "status" && record.data.state === "error")
-  ).map(strategy => strategy.id));
-  const issues = rows.filter(strategy => !strategy.online || abnormal.has(strategy.id));
-  return { issues, waitingCount: waiting.data?.length, unknownCount: unknown.data?.length };
+  const fleet = useQuery(resource<Record<string, {error: boolean; equity: boolean}>>("/monitor/status"));
+  const issues = rows.filter(s => !s.online || fleet.data?.[s.id]?.error);
+  return { issues, fleet, waitingCount: waiting.data?.length, unknownCount: unknown.data?.length };
 }
 export type Attention = ReturnType<typeof useAttention>;
 
