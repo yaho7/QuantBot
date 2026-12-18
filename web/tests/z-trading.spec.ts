@@ -155,10 +155,15 @@ test("shared paper balance, partial order, execution and scoped confirmation", a
             associations: { trace_id: "run7" },
             value: { reason: "Signal retained", occurred_at: now - 100 },
           },
+          ...[1, 2, 3, 4, 5].map(i => ({
+            id: "prior-" + i, capabilityId: "decision",
+            observedAt: now - i * 1000,
+            value: {reason: "Prior review " + i, occurred_at: now - i * 1000},
+          })),
         ],
       },
     });
-    expect((await events.json()).inserted).toBe(2);
+    expect((await events.json()).inserted).toBe(7);
   }
   await page.goto("/");
   const chart = page.getByRole("region", {name: "账户总权益"});
@@ -195,6 +200,7 @@ test("shared paper balance, partial order, execution and scoped confirmation", a
   }
   await page.getByRole("radio", { name: "交易动态", exact: true }).click();
   await expect(page.getByText("Signal retained", {exact:true})).toBeVisible();
+  await expect(page.locator(".recharts-scatter-symbol")).toHaveCount(7);
   await expect(page.locator("form.trade-filters")).toHaveCount(1);
   await page.locator("#trade-symbol").fill("OTHER");
   await page.getByRole("button", {name:"筛选记录"}).click();
@@ -210,6 +216,10 @@ test("shared paper balance, partial order, execution and scoped confirmation", a
   await expect(page.getByText("102.10", { exact: true }).last()).toBeVisible();
   await page.getByRole("button", { name: /run7/ }).click();
   await expect(page.getByText(/Signal retained/)).toBeVisible();
+  await page.goto("/admin/activity");
+  await expect(page.getByText("Signal retained", {exact:true})).toBeVisible();
+  await page.getByText("Signal retained", {exact:true}).click();
+  await expect(page.getByRole("dialog").getByText("Signal retained", {exact:true})).toBeVisible();
   await page.goto("/strategies/" + strategyId);
   const panel = page.locator("#strategy-controls");
   await panel.getByRole("button").filter({ hasText: "下发指令" }).first().click();

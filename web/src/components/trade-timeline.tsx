@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import {
   RiAlarmWarningLine,
   RiArrowRightDownLine,
@@ -11,6 +12,7 @@ import { useDisplay } from "../shared/display";
 import { useLanguage } from "../shared/i18n";
 import { Badge, decimalText, timestamp } from "../shared/ui";
 import { evidenceText } from "./evidence";
+const Markers = lazy(() => import("./execution-markers"));
 export function TradeTimeline({
   rows,
   select,
@@ -23,6 +25,11 @@ export function TradeTimeline({
   return (
     <div className="grid min-w-0 gap-2">
       <p className="text-xs text-muted-foreground">{t("recordBasis")}</p>
+      {rows.length > 5 && (
+        <Suspense fallback={null}>
+          <Markers rows={rows} />
+        </Suspense>
+      )}
       <ol className="monitor-panel min-w-0 divide-y">
         {rows.map((row) => {
           const v = row.value;

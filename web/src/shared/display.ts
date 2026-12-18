@@ -147,6 +147,7 @@ const tradeValues: Labels = {
   account: ["账户", "Account"], strategy: ["策略", "Strategy"], unallocated: ["未分配", "Unallocated"], manual: ["人工", "Manual"],
   normal: ["正常", "Normal"], connected: ["已连接", "Connected"], disconnected: ["已断开", "Disconnected"],
   positive: ["正向", "Positive"], negative: ["反向", "Negative"], neutral: ["中性", "Neutral"],
+  stale: ["数据过期", "Stale"],
   paper: ["模拟", "Paper"], live: ["实盘", "Live"], unknown: ["未知", "Unknown"],
 };
 const orderStatus: Labels = {
@@ -203,7 +204,7 @@ export function useDisplay() {
   }
   function tableValue(key: string, input: unknown) {
     if (typeof input === "string") {
-      if (["quantity_type", "broker_status", "risk_status", "ownership", "exposure_direction", "environment"].includes(key)) return label(tradeValues, input);
+      if (["market_connection", "broker_connection", "quantity_type", "broker_status", "risk_status", "ownership", "exposure_direction", "environment"].includes(key)) return label(tradeValues, input);
       if (key === "side" || key === "direction" || key === "decision") return label(side, input);
       if (key === "status") return label(orderStatus, input);
       if (key === "state") return label(runState, input);

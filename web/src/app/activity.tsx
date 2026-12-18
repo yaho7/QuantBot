@@ -1,3 +1,5 @@
+import { RecentActivity } from "../components/recent-activity";
+import { Choices } from "../shared/ui";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "../shared/page-links";
@@ -15,6 +17,8 @@ export function ActivityPage({ strategyId }: { strategyId?: string }) {
   const [embeddedStatus, setEmbeddedStatus] = useState("");
   const [params, setParams] = useSearchParams();
   const status = strategyId ? embeddedStatus : params.get("status") ?? "";
+  const [stream, setStream] = useState(status ? "commands" : "recent");
+  const unified = !strategyId && !status && stream === "recent";
   const setStatus = (value: string) => {
     if (strategyId) {
       setEmbeddedStatus(value);
@@ -33,7 +37,10 @@ export function ActivityPage({ strategyId }: { strategyId?: string }) {
   );
   const body = (
     <>
-      <div className="filter-bar">
+      {!strategyId && <Choices label={t("activity")} value={unified ? "recent" : "commands"}
+        select={key => { setStream(key); if (key === "recent") setStatus(""); }}
+        options={[{value:"recent",label:t("recentActivity")},{value:"commands",label:t("controlHistory")}]} />}
+      {!unified && <div className="filter-bar">
         <select
           aria-label={t("status")}
           value={status}
@@ -43,6 +50,8 @@ export function ActivityPage({ strategyId }: { strategyId?: string }) {
           {[
             "confirmation_required",
             "pending",
+            "accepted",
+            "rejected",
             "executing",
             "unknown",
             "succeeded",
@@ -55,13 +64,13 @@ export function ActivityPage({ strategyId }: { strategyId?: string }) {
             </option>
           ))}
         </select>
-      </div>
+      </div>}
       {query.isPending ? (
         <Loading />
       ) : query.error ? (
         <ErrorView error={query.error} />
       ) : (
-        <div className="surface">
+        unified ? <RecentActivity commands={query.data} inspect={setSelected} /> : <div className="surface">
           {query.data.map((cmd) => (
             <button
               className="activity-line"
@@ -98,6 +107,7 @@ export function AlertsPage() {
   return (
     <Page title={t("alerts")}>
       <AttentionSummary attention={attention} />
+      <Link to="/orders?tab=incident" className="text-button">{t("incidentHistory")} ↗</Link>
       <section className="section">
         <div className="section-heading"><h2>{t("alertHistory")}</h2></div>
         {query.isPending ? (

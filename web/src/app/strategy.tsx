@@ -28,6 +28,7 @@ const WidgetBoard = lazy(() => import("../components/widget-board"));
 import { Page } from "./App";
 import { ControlPanel } from "./control";
 import { ActivityPage } from "./activity";
+import { StrategyHealth } from "../components/strategy-health";
 import { StrategyTrading } from "./trading";
 import { StrategyPerformance } from "../components/host-performance";
 import { RelatedRecords } from "../components/related-records";
@@ -151,6 +152,7 @@ export function StrategyDetail() {
                     </dd>
                   </div>
                 )}
+            {catalog.data && <StrategyHealth strategyId={id} catalog={catalog.data} />}
             </dl>
           </CardContent>
         </Card>
