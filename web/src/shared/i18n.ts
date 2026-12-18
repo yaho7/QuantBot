@@ -1,6 +1,11 @@
 import { useSyncExternalStore } from "react";
 
 const messages = {
+  equityChange: ["权益变动", "Change"],
+  drawdownPct: ["回撤 (%)", "Drawdown (%)"],
+  groupBasis: ["按当前主来源汇总各时段末值，缺报留空。权益变动含出入金。", "Current primary sources only. Gaps indicate missing closes. Changes include cash flows."],
+  noCommonCloses: ["所选时段内暂无所有主来源共同上报的权益记录", "No matching equity closes across these accounts for this period"],
+  accountCount: ["计入账户", "Included accounts"],
   metricLabel: ["统计指标", "Measure"],
   tradeScope: ["操作范围", "Scope"],
   manualExposure: ["涉及人工持仓", "Includes manual holdings"],

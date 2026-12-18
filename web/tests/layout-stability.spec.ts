@@ -139,7 +139,7 @@ test("day and night share spacing and page navigation fades only the route", asy
   ));
   const header = page.locator(".topbar");
   const primaryNav = header.getByRole("navigation", { name: "工作台" });
-  const primaryPaths = ["/", "/strategies", "/controls"];
+  const primaryPaths = ["/", "/accounts", "/strategies", "/orders", "/controls"];
   const adminPaths = ["/admin/hosts", "/admin/activity", "/admin/alerts"];
   const adminPagePaths = ["dashboard", "strategies", "notifications", "storage", "audit", "security", "settings"]
     .map(path => "/admin/" + path).concat(adminPaths);
@@ -219,7 +219,7 @@ test("day and night share spacing and page navigation fades only the route", asy
       await expectRecentAlertBadge(adminIcon);
       const adminBox = (await adminIcon.boundingBox())!;
       const sameRow = [workbenchBrand];
-      for (const name of ["工作台", "策略", "控制中心"]) {
+      for (const name of ["工作台", "账户", "策略", "订单与成交", "控制中心"]) {
         const link = primaryNav.getByRole("link", { name, exact: true });
         await expect(link).toBeVisible();
         await expect(link.locator(".nav-label")).toBeHidden();
@@ -231,7 +231,7 @@ test("day and night share spacing and page navigation fades only the route", asy
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     } else if (width === 1280) {
-      for (const name of ["工作台", "策略", "控制中心"]) {
+      for (const name of ["工作台", "账户", "策略", "订单与成交", "控制中心"]) {
         await expect(primaryNav.getByRole("link", { name, exact: true }).locator(".nav-label")).toBeVisible();
       }
     }

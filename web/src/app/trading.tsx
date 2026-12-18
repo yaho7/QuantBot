@@ -24,7 +24,7 @@ import { Link } from "../shared/page-links";
 import {
   Badge,
   Choices,
-  decimalText,
+
   ErrorView,
   Loading,
   Modal,
@@ -34,42 +34,7 @@ import "../styles/trading.css";
 import { Page } from "./App";
 
 const ExecutionQuality = lazy(() => import("../components/execution-quality"));
-export type TradingRow = {
-  quality?: Record<string, string>;
-  id: string;
-  strategyId: string;
-  strategy: string;
-  instanceId: string;
-  environment: "paper" | "live";
-  semantic: string;
-  observedAt: number;
-  occurredAt?: number;
-  receivedAt: number;
-  stale: boolean;
-  value: Record<string, unknown>;
-  associations: Record<string, string>;
-};
-type Portfolio = {
-  accounts: {
-    accountId: string;
-    environment: "paper" | "live";
-    status: string;
-    selected: number;
-    sources: TradingRow[];
-  }[];
-  totals: {
-    environment: "paper" | "live";
-    currency: string;
-    equity: string;
-    dailyPnl?: string;
-    count: number;
-  }[];
-  excluded: number;
-};
-const balances = {
-  ...resource<Portfolio>("/trading/accounts"),
-  refetchInterval: 10000,
-};
+import {balances, PortfolioTotals, type TradingRow} from "./portfolio";
 const holdings = {
   allocation: [
     "currency",
@@ -182,84 +147,6 @@ const tradeFields = [
   "events",
   "incident",
 ] as const;
-
-export function TradingLinks() {
-  const { t } = useLanguage();
-  return (
-    <div className="flex items-center gap-1">
-      {(
-        [
-          ["/accounts", "accounts"],
-          ["/orders", "execution"],
-        ] as const
-      ).map(([url, name]) => (
-        <Link
-          key={url}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-          to={url}
-        >
-          {t(name)}
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-export function PortfolioTotals({ compact = false }: { compact?: boolean }) {
-  const { t } = useLanguage();
-  const query = useQuery(balances);
-  if (query.error) return <ErrorView error={query.error} />;
-  if (!query.data) return compact ? null : <Loading />;
-  const { totals, excluded, accounts } = query.data;
-  if (!accounts.length)
-    return compact ? null : <p className="empty-inline">{t("missing")}</p>;
-  return (
-    <div className="grid min-w-0 gap-3">
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {totals.map((group) => (
-          <section
-            key={group.environment + group.currency}
-            className="monitor-panel grid min-w-0 gap-2 p-4 tabular-nums"
-          >
-            <div className="flex items-center justify-between text-sm">
-              <span>
-                {t("accountTotal")} · {group.count}
-              </span>
-              <Badge tone={group.environment === "live" ? "warning" : ""}>
-                {t(group.environment)}
-              </Badge>
-            </div>
-            <strong className="break-all text-2xl tracking-tight">
-              {decimalText(group.equity)}{" "}
-              <small className="text-sm text-muted-foreground">
-                {group.currency}
-              </small>
-            </strong>
-            <div className="text-sm">
-              {t("dailyPnl")}{" "}
-              <span
-                className={
-                  group.dailyPnl?.startsWith("-")
-                    ? "danger"
-                    : group.dailyPnl
-                      ? "success"
-                      : ""
-                }
-              >
-                {decimalText(group.dailyPnl)}
-              </span>
-            </div>
-          </section>
-        ))}
-      </div>
-      {excluded > 0 && (
-        <Link to="/accounts" className="text-sm text-(--warning)">
-          {excluded} {t("excludedAccounts")}
-        </Link>
-      )}
-    </div>
-  );
-}
 
 function RowDetail({ row, close }: { row: TradingRow; close: () => void }) {
   const { t } = useLanguage();
@@ -493,7 +380,7 @@ export function Accounts() {
     (a) => a.environment + a.accountId === focus,
   );
   return (
-    <Page title={t("accounts")} actions={<TradingLinks />}>
+    <Page title={t("accounts")}>
       <PortfolioTotals />
       {!!data?.accounts.length && (
         <>
@@ -646,7 +533,7 @@ export function Orders() {
     t("alerts"),
   ];
   return (
-    <Page title={t("execution")} actions={<TradingLinks />}>
+    <Page title={t("execution")}>
       <section className="grid min-w-0 gap-4">
         <Choices
           label={t("tradeMonitor")}

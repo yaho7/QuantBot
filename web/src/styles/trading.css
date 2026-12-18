@@ -31,3 +31,5 @@
   .trade-table td[colspan] { grid-column: span 2; }
   .trade-table td:has(> button[data-account]) { grid-column: span 2; }
 }
+[data-sign="loss"] { color: var(--destructive); }
+[data-sign="gain"] { color: var(--success); }

@@ -214,7 +214,7 @@
   text-align: right;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 920px) {
   .workbench-shell .topbar-inner {
     min-block-size: 3.5rem;
     gap: var(--spacing-2);
@@ -236,12 +236,16 @@
   .workbench-shell .topbar .admin-link .nav-label {
     display: none;
   }
-  .portfolio-record-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+}
+@media (max-width: 767px) {
+  .portfolio-record-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 540px) {
+  .workbench-shell .topbar-inner { padding-inline: 8px; gap: 4px; }
+  .workbench-shell .topbar nav { gap: 0; justify-content: safe space-evenly; }
 }
 
-@container workbench-navigation (max-width: 22rem) {
+@container workbench-navigation (max-width: 34rem) {
   .workbench-shell .topbar nav a {
     inline-size: 2.75rem;
     justify-content: center;

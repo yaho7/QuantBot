@@ -21,6 +21,8 @@ import {
 } from "react-router-dom";
 import { Link, NavLink } from "../shared/page-links";
 import {
+  RiWallet3Line,
+  RiFileList3Line,
   RiLineChartLine as ChartNoAxesCombined,
   RiDashboardLine as LayoutDashboard,
   RiComputerLine as Monitor,
@@ -57,7 +59,9 @@ import { ThemeFrame, themeStyle } from "../themes/host";
 
 const monitor = [
   ["/", "workbench", LayoutDashboard],
+  ["/accounts", "accounts", RiWallet3Line],
   ["/strategies", "strategies", ChartNoAxesCombined],
+  ["/orders", "execution", RiFileList3Line],
   ["/controls", "controls", SlidersHorizontal],
 ] as const;
 const appearanceIcons = { system: Monitor, light: Sun, dark: Moon } as const;

@@ -94,6 +94,14 @@ test("shared paper balance, partial order, execution and scoped confirmation", a
       source: "sim",
     });
     if (!primary) continue;
+    const series = await req.post("/api/agent/reports", {
+      headers,
+      data: { records: ["10500", "10541.09"].map((value, i) => ({
+        kind: "equity", id: "balance" + i, observedAt: now - (2 - i) * 60000,
+        data: { accountId: "demo:one", currency: "USD", value },
+      })) },
+    });
+    expect((await series.json()).inserted).toBe(2);
     const base = {
       account_id: "demo:one",
       order_id: "entry",
@@ -152,7 +160,12 @@ test("shared paper balance, partial order, execution and scoped confirmation", a
     });
     expect((await events.json()).inserted).toBe(2);
   }
-  await page.goto("/accounts");
+  await page.goto("/");
+  const chart = page.getByRole("region", {name: "账户总权益"});
+  await expect(chart.locator(".recharts-area-curve")).toBeVisible();
+  await chart.getByRole("radio", {name:"权益变动"}).click();
+  await expect(chart.getByRole("radio", {name:"权益变动"})).toBeChecked();
+  await page.locator('.topbar a[href="/accounts"]').click();
   await expect(page.getByText(/10,541\.09/).first()).toBeVisible();
   await expect(page.getByText("demo:one", { exact: false })).toHaveCount(2);
   for (const mode of ["light", "dark"] as const) {

@@ -8,7 +8,7 @@ import type { Attention } from "../components/attention-summary";
 import { StrategyTable } from "../components/strategy-table";
 import { lazy, Suspense, memo, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueries } from "@tanstack/react-query";
-import { useLocation, useOutletContext } from "react-router-dom";
+import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { Link } from "../shared/page-links";
 import {
   RiArrowRightUpLine as ArrowUpRight,
@@ -27,7 +27,8 @@ import {
 } from "../shared/api";
 import { useLanguage } from "../shared/i18n";
 import { Badge, Choices, decimalText, ErrorView, Loading } from "../shared/ui";
-import { TradingLinks, PortfolioTotals, TradingFeed } from "./trading";
+import { TradingFeed } from "./trading";
+import { PortfolioTotals, balances } from "./portfolio";
 import { Page } from "./App";
 import { History, useTelemetryValues } from "./strategy";
 
@@ -48,8 +49,11 @@ export function Home() {
   const [limit, setLimit] = useState(50);
   const rows = strategies.data ?? [];
   const [featuredId, setFeaturedId] = useState("");
+  const navigate = useNavigate();
+  const portfolio = useQuery({ ...balances, enabled: !directory });
+  const hasAccounts = !!portfolio.data?.accounts.length;
   const equitySources = useQueries({
-    queries: !directory ? rows.map((strategy) =>
+    queries: !directory && portfolio.isSuccess && !hasAccounts ? rows.map((strategy) =>
       resource<Datum[]>("/strategies/" + strategy.id + "/telemetry"),
     ) : [],
   });
@@ -85,17 +89,16 @@ export function Home() {
       />
     );
   if (!directory) return (
-    <Page title={t("overview")} actions={<TradingLinks />} >
+    <Page title={t("overview")}>
       <div className="overview-content grid">
-        <PortfolioTotals compact />
-        {strategies.isPending ? <Loading /> : featured ? (
+        {strategies.isPending || portfolio.isPending ? <Loading /> : portfolio.error || hasAccounts ? <PortfolioTotals chart /> : featured ? (
           <PortfolioSnapshot key={featured.id} strategy={featured} picker={(
             <PortfolioPicker strategies={rows} selected={featured} select={setFeaturedId} />
           )} />
         ) : <Card><EmptyStrategies /></Card>}
         {strategies.isSuccess && (
           <div className="overview-operations">
-            <StrategyStatus strategies={rows} selected={featured?.id ?? ""} select={setFeaturedId} />
+            <StrategyStatus strategies={rows} selected={hasAccounts ? "" : featured?.id ?? ""} select={hasAccounts ? id => navigate("/strategies/" + id) : setFeaturedId} />
             <OperationsQueue attention={attention} />
           </div>
         )}
@@ -201,7 +204,7 @@ function PortfolioPicker({ strategies, selected, select }: {
         onValueChange={id => { if (id) select(id); }}>
         <SelectTrigger aria-label={t("strategy")} className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
-          {strategies.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}
+          <SelectGroup>{strategies.map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}</SelectGroup>
         </SelectContent>
       </Select>
       <Link className={buttonVariants({ variant: "outline" })} to={"/strategies/" + selected.id}>
