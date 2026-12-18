@@ -1,13 +1,16 @@
 import type { QualityGroup } from "../components/execution-quality";
 import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Evidence, evidenceText } from "../components/evidence";
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+  EmptyDescription,
+} from "@/components/ui/empty";
+import { TradeTimeline, BalanceBars } from "../components/trade-timeline";
+import { Button, buttonVariants } from "@/components/ui/button";
+
 import {
   Table,
   TableBody,
@@ -17,14 +20,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { RelatedRecords } from "../components/related-records";
-import { resource, type Strategy } from "../shared/api";
+import { resource } from "../shared/api";
 import { useDisplay } from "../shared/display";
 import { useLanguage } from "../shared/i18n";
 import { Link } from "../shared/page-links";
 import {
   Badge,
   Choices,
-
   ErrorView,
   Loading,
   Modal,
@@ -33,8 +35,8 @@ import {
 import "../styles/trading.css";
 import { Page } from "./App";
 
+import { balances, PortfolioTotals, type TradingRow } from "./portfolio";
 const ExecutionQuality = lazy(() => import("../components/execution-quality"));
-import {balances, PortfolioTotals, type TradingRow} from "./portfolio";
 const holdings = {
   allocation: [
     "currency",
@@ -127,28 +129,13 @@ const columns: Record<string, string[]> = {
   ],
   incident: ["code", "severity", "status", "reason"],
 };
-const statuses = [
-  "created",
-  "submitted",
-  "accepted",
-  "partially_filled",
-  "filled",
-  "pending_cancel",
-  "cancelled",
-  "rejected",
-  "expired",
-  "replaced",
-  "unknown",
-];
-const tradeFields = [
-  "order",
-  "order_event",
-  "fill",
-  "events",
-  "incident",
-] as const;
-
-function RowDetail({ row, close }: { row: TradingRow; close: () => void }) {
+export function RowDetail({
+  row,
+  close,
+}: {
+  row: TradingRow;
+  close: () => void;
+}) {
   const { t } = useLanguage();
   const display = useDisplay();
   return (
@@ -162,19 +149,11 @@ function RowDetail({ row, close }: { row: TradingRow; close: () => void }) {
       <p className="mb-3 break-all text-sm">
         <Badge>{t(row.environment)}</Badge> {row.strategy} · {row.instanceId}
       </p>
-      <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 text-sm tabular-nums">
-        {Object.entries({ ...row.value, ...row.quality }).map(([k, v]) => (
-          <div className="contents" key={k}>
-            <dt className="break-words text-muted-foreground">
-              {display.field(k)}
-            </dt>
-            <dd className="break-words">
-              {k.endsWith("_at") && typeof v === "number"
-                ? timestamp(v)
-                : display.tableValue(k, v)}
-            </dd>
-          </div>
-        ))}
+      <Evidence
+        data={{ ...row.value, ...row.quality }}
+        semantic={row.semantic}
+      />
+      <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
         <dt>{display.field("Observed at")}</dt>
         <dd>{timestamp(row.observedAt)}</dd>
         <dt>{t("tradeReceived")}</dt>
@@ -195,7 +174,28 @@ function TradeTable({ rows, kind }: { rows: TradingRow[]; kind: string }) {
   const { t } = useLanguage();
   const d = useDisplay();
   const [selected, setSelected] = useState<TradingRow>();
-  if (!rows.length) return <p className="empty-inline">{t("missing")}</p>;
+  if (!rows.length)
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>
+            {t(kind === "order" ? "noOrders" : "noEvents")}
+          </EmptyTitle>
+          {kind === "order" && (
+            <EmptyDescription>{t("inspectHistory")}</EmptyDescription>
+          )}
+        </EmptyHeader>
+      </Empty>
+    );
+  if (kind === "events")
+    return (
+      <>
+        <TradeTimeline rows={rows} select={setSelected} />
+        {selected && (
+          <RowDetail row={selected} close={() => setSelected(undefined)} />
+        )}
+      </>
+    );
   const keys = columns[kind] ?? ["symbol", "status", "reason"];
   return (
     <div className="monitor-panel min-w-0 overflow-hidden tabular-nums">
@@ -222,9 +222,7 @@ function TradeTable({ rows, kind }: { rows: TradingRow[]; kind: string }) {
                   size="sm"
                   onClick={() => setSelected(row)}
                 >
-                  {kind === "events"
-                    ? d.field(d.kind(row.semantic))
-                    : t("tradeOpen")}
+                  {t("tradeOpen")}
                 </Button>
               </TableCell>
               <TableCell>
@@ -244,7 +242,7 @@ function TradeTable({ rows, kind }: { rows: TradingRow[]; kind: string }) {
                 const v =
                   row.value[k] ??
                   (k === "symbol" ? row.value.instrument_id : null);
-                const value = d.tableValue(k, v);
+                const value = evidenceText(d, k, v, row.semantic);
                 const warning =
                   k === "status" &&
                   [
@@ -259,6 +257,13 @@ function TradeTable({ rows, kind }: { rows: TradingRow[]; kind: string }) {
                   <TableCell
                     data-label={d.field(k)}
                     className="max-w-64 truncate"
+                    data-sign={
+                      k.endsWith("pnl") && typeof v === "string"
+                        ? v.startsWith("-")
+                          ? "loss"
+                          : "gain"
+                        : undefined
+                    }
                     title={value}
                     key={k}
                   >
@@ -309,7 +314,7 @@ export function TradingFeed({
       more: boolean;
       quality?: QualityGroup[];
     }>("/trading/feed?" + params),
-    refetchInterval: view === "resources" && !page ? 15000 : false,
+    refetchInterval: view === "resources" ? 15000 : false,
   });
   if (result.error) return <ErrorView error={result.error} />;
   if (!result.data) return quiet ? null : <Loading />;
@@ -317,7 +322,20 @@ export function TradingFeed({
   if (quiet && !rows.length) return null;
   return (
     <section className="grid min-w-0 gap-3">
-      {quiet && <h2>{t("fills")}</h2>}
+      {quiet && (
+        <div className="flex items-center justify-between">
+          <h2>{t("recentTrades")}</h2>
+          <Link
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+            to="/orders?tab=fill"
+          >
+            {t("execution")} ↗
+          </Link>
+        </div>
+      )}
+      {["allocation", "strategy_position", "account_position"].includes(
+        kind,
+      ) && <BalanceBars rows={rows} kind={kind} />}
       <TradeTable rows={rows} kind={kind} />
       {!quiet && !!result.data.quality?.length && (
         <Suspense fallback={<Loading />}>
@@ -350,14 +368,20 @@ function Holdings({ filters }: { filters: Record<string, string> }) {
   const d = useDisplay();
   const { t } = useLanguage();
   const [type, setType] = useState("allocation");
+  const choices = Object.keys(holdings).map((k) => ({
+    label: d.field(k),
+    value: k,
+  }));
+  if (filters.strategyId)
+    choices.push(
+      { label: t("orders"), value: "order" },
+      { label: t("fills"), value: "fill" },
+    );
   return (
     <section className="grid min-w-0 gap-3">
       <Choices
         label={t("tradeMonitor")}
-        options={Object.keys(holdings).map((k) => ({
-          label: d.field(k),
-          value: k,
-        }))}
+        options={choices}
         value={type}
         select={setType}
       />
@@ -417,6 +441,7 @@ export function Accounts() {
                           <Button
                             variant="ghost"
                             data-account=""
+                            aria-pressed={key === focus}
                             onClick={() => setFocus(key === focus ? "" : key)}
                           >
                             <Badge
@@ -456,7 +481,7 @@ export function Accounts() {
                           "risk_status",
                         ].map((k) => (
                           <TableCell key={k} data-label={d.field(k)}>
-                            {d.value(row.value[k])}{" "}
+                            {evidenceText(d, k, row.value[k])}{" "}
                             {k === "equity" && d.value(row.value.currency)}
                           </TableCell>
                         ))}
@@ -511,110 +536,8 @@ export function StrategyTrading({ strategyId }: { strategyId: string }) {
         </Link>
       </div>
       <Holdings filters={{ strategyId }} />
+      <h2>{t("tradeEvents")}</h2>
       <TradingFeed kind="events" filters={{ strategyId }} size={5} />
     </section>
-  );
-}
-
-export function Orders() {
-  const { t } = useLanguage();
-  const d = useDisplay();
-  const [search] = useSearchParams();
-  const [kind, setKind] = useState<(typeof tradeFields)[number]>("order");
-  const strategies = useQuery(resource<Strategy[]>("/strategies"));
-  const [filters, setFilters] = useState<Record<string, string>>({
-    strategyId: search.get("strategyId") ?? "",
-  });
-  const options = [
-    t("orders"),
-    t("tradeHistory"),
-    t("fills"),
-    t("tradeEvents"),
-    t("alerts"),
-  ];
-  return (
-    <Page title={t("execution")}>
-      <section className="grid min-w-0 gap-4">
-        <Choices
-          label={t("tradeMonitor")}
-          options={tradeFields.map((value, i) => ({
-            label: options[i]!,
-            value,
-          }))}
-          value={kind}
-          select={(value) => {
-            setKind(value);
-            setFilters({ ...filters, status: "" });
-          }}
-        />
-        <form
-          className="flex min-w-0 flex-wrap items-center gap-2 [&_input]:w-auto [&_input]:max-w-full"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const data = new FormData(e.currentTarget);
-            const next: Record<string, string> = {};
-            for (const [key, v] of data)
-              if (v)
-                next[key] =
-                  key === "from" || key === "to"
-                    ? String(new Date(String(v)).getTime())
-                    : String(v).trim();
-            setFilters(next);
-          }}
-        >
-          <NativeSelect name="environment" aria-label={t("mode")}>
-            <NativeSelectOption value="">{t("mode")}</NativeSelectOption>
-            {(["paper", "live"] as const).map((mode) => (
-              <NativeSelectOption key={mode} value={mode}>
-                {t(mode)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <NativeSelect
-            name="strategyId"
-            defaultValue={filters.strategyId}
-            key={String(strategies.isSuccess)}
-            aria-label={t("strategy")}
-          >
-            <NativeSelectOption value="">{t("strategy")}</NativeSelectOption>
-            {strategies.data?.map((s) => (
-              <NativeSelectOption key={s.id} value={s.id}>
-                {s.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          {["account", "symbol"].map((key) => (
-            <Input
-              key={key}
-              name={key}
-              aria-label={key === "account" ? t("accounts") : d.field(key)}
-              placeholder={key === "account" ? t("accounts") : d.field(key)}
-            />
-          ))}
-          {(kind === "order" || kind === "order_event") && (
-            <NativeSelect key={kind} name="status" aria-label={t("status")}>
-              <NativeSelectOption value="">{t("status")}</NativeSelectOption>
-              {statuses.map((s) => (
-                <NativeSelectOption value={s} key={s}>
-                  {d.tableValue("status", s)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          )}
-          <Input
-            type="datetime-local"
-            name="from"
-            aria-label={t("tradeFrom")}
-          />
-          <Input type="datetime-local" name="to" aria-label={t("tradeTo")} />
-          <Button type="submit">{t("filterTrades")}</Button>
-        </form>
-        <TradingFeed
-          kind={kind}
-          filters={filters}
-          key={kind + JSON.stringify(filters)}
-        />
-      </section>
-    </Page>
   );
 }

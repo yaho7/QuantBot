@@ -13,6 +13,19 @@ const kinds: Labels = {
   alert: ["告警", "Alerts"], log: ["日志", "Logs"], command: ["指令", "Commands"],
 };
 const fields: Labels = {
+  unresolved_incident: ["未恢复", "Open incident"],
+  opportunities: ["候选机会", "Opportunities"], strategy_status: ["策略状态", "Strategy status"],
+  signal_source: ["信号来源", "Signal source"], market_direction: ["市场方向", "Market direction"],
+  timeframes: ["分析周期", "Timeframes"], risk_factors: ["风险因素", "Risk factors"],
+  data_quality: ["数据质量", "Data quality"], occurred_at: ["发生时间", "Occurred at"],
+  first_fill_at: ["首笔成交时间", "First fill"], completed_at: ["完成时间", "Completion"],
+  environment: ["环境", "Environment"], display_name: ["显示名称", "Display name"],
+  version: ["版本", "Version"], primary: ["主来源", "Primary"], amount: ["金额", "Amount"],
+  locked_at: ["锁定时间", "Locked at"], available_quantity: ["可用数量", "Available quantity"],
+  opened_at: ["开仓时间", "Opened"], updated_at: ["更新时间", "Updated"],
+  config_version: ["配置版本", "Configuration version"], framework: ["框架", "Framework"],
+  underlying_id: ["基础标的", "Underlying"], multiplier: ["合约乘数", "Multiplier"],
+  return_rate: ["收益率", "Return rate"],
   count: ["样本", "Samples"], mean: ["平均值", "Mean"], median: ["中位数", "Median"],
   bps: ["滑点 (bp)", "Slippage (bp)"], spread: ["买卖价差", "Spread"],
   adverse_cost: ["不利成本", "Adverse cost"], improvement: ["有利价差收益", "Improvement"],
@@ -129,7 +142,15 @@ const side: Labels = {
   buy: ["买入", "Buy"], sell: ["卖出", "Sell"], long: ["多头", "Long"],
   short: ["空头", "Short"], flat: ["空仓", "Flat"], hold: ["持有", "Hold"],
 };
+const tradeValues: Labels = {
+  incremental: ["增量", "Incremental"], cumulative: ["累计", "Cumulative"],
+  account: ["账户", "Account"], strategy: ["策略", "Strategy"], unallocated: ["未分配", "Unallocated"], manual: ["人工", "Manual"],
+  normal: ["正常", "Normal"], connected: ["已连接", "Connected"], disconnected: ["已断开", "Disconnected"],
+  positive: ["正向", "Positive"], negative: ["反向", "Negative"], neutral: ["中性", "Neutral"],
+  paper: ["模拟", "Paper"], live: ["实盘", "Live"], unknown: ["未知", "Unknown"],
+};
 const orderStatus: Labels = {
+  normal: ["正常", "Normal"],
   created: ["已创建", "Created"], submitted: ["已提交", "Submitted"], accepted: ["已接受", "Accepted"],
   pending_cancel: ["撤单中", "Pending cancel"], replaced: ["已替换", "Replaced"], unknown: ["未知", "Unknown"],
   mismatch: ["有差异", "Mismatch"], consistent: ["一致", "Consistent"], resolved: ["已恢复", "Resolved"],
@@ -182,7 +203,8 @@ export function useDisplay() {
   }
   function tableValue(key: string, input: unknown) {
     if (typeof input === "string") {
-      if (key === "side" || key === "direction") return label(side, input);
+      if (["quantity_type", "broker_status", "risk_status", "ownership", "exposure_direction", "environment"].includes(key)) return label(tradeValues, input);
+      if (key === "side" || key === "direction" || key === "decision") return label(side, input);
       if (key === "status") return label(orderStatus, input);
       if (key === "state") return label(runState, input);
       if (key === "severity") return label(severity, input);

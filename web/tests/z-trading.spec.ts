@@ -193,7 +193,18 @@ test("shared paper balance, partial order, execution and scoped confirmation", a
       }
     }
   }
+  await page.getByRole("radio", { name: "交易动态", exact: true }).click();
+  await expect(page.getByText("Signal retained", {exact:true})).toBeVisible();
+  await expect(page.locator("form.trade-filters")).toHaveCount(1);
+  await page.locator("#trade-symbol").fill("OTHER");
+  await page.getByRole("button", {name:"筛选记录"}).click();
+  await expect(page.getByText("暂无记录", {exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#trade-symbol")).toHaveValue("OTHER");
+  await page.getByRole("button", {name:"清除筛选"}).click();
+  await expect(page.getByText("Signal retained", {exact:true})).toBeVisible();
   await page.getByRole("radio", { name: "成交", exact: true }).click();
+  await expect(page.locator("form.trade-filters")).toHaveCount(1);
   await expect(page.getByText("9.80392157").first()).toBeVisible();
   await page.getByRole("button", { name: "详情", exact: true }).click();
   await expect(page.getByText("102.10", { exact: true }).last()).toBeVisible();

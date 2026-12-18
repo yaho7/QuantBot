@@ -298,7 +298,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, lazy: async () => ({ Component: (await import("./home")).Home }) },
           { path: "accounts", lazy: async () => ({ Component: (await import("./trading")).Accounts }) },
-          { path: "orders", lazy: async () => ({ Component: (await import("./trading")).Orders }) },
+          { path: "orders", lazy: async () => ({ Component: (await import("./orders")).Orders }) },
           { path: "strategies", lazy: async () => ({ Component: (await import("./home")).Home }) },
           { path: "strategies/:id", lazy: async () => ({ Component: (await import("./strategy")).StrategyDetail }) },
           { path: "controls", lazy: async () => ({ Component: (await import("./strategy")).AllControls }) },

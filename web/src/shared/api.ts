@@ -104,7 +104,7 @@ export type Command = {
   deadline: number;
   createdAt: number;
   updatedAt: number;
-  receipt?: { status: string; message?: string };
+  receipt?: { status: string; message?: string; data?: unknown };
   transitions?: { status: string; actor: string; reason: string; at: number }[];
 };
 export type ValueSchema = {

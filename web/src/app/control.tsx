@@ -1,3 +1,4 @@
+import { Evidence } from "../components/evidence";
 import { CommandProgress } from "../components/command-progress";
 import { useEffect, useId, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -555,6 +556,7 @@ export function CommandDialog({
           {query.data.receipt && (
             <p>{query.data.receipt.message ?? t(query.data.receipt.status as "succeeded")}</p>
           )}
+          {query.data.receipt?.data != null && <Evidence data={query.data.receipt.data} />}
           {query.data.status === "confirmation_required" && (
             <Button type="button" disabled={action.isPending}
               onClick={() => action.mutate("confirm")}

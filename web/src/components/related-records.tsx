@@ -1,3 +1,4 @@
+import { Evidence } from "./evidence";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { resource, type CapabilityRecord } from "../shared/api";
@@ -54,6 +55,7 @@ function RelatedDialog({
   const query = useQuery(
     resource<
       (Omit<CapabilityRecord, "capabilityId" | "revision"> & {
+        occurredAt?: number;
         kind?: string;
         capabilityId?: string;
         revision?: number;
@@ -83,23 +85,36 @@ function RelatedDialog({
       ) : query.error ? (
         <ErrorView error={query.error} />
       ) : (
-        <div className="surface">
-          {query.data.map((row) => (
-            <div
-              className="event-line"
+        <ol
+          className="mt-4 grid min-w-0 gap-4 border-l pl-4"
+          aria-label={t("relatedRecords")}
+        >
+          {[...query.data].reverse().map((row) => (
+            <li
+              className="relative grid min-w-0 gap-2"
               key={[row.capabilityId ?? row.kind, row.id, row.revision].join(
                 ":",
               )}
             >
-              <time>{timestamp(row.observedAt)}</time>
-              <span>
-                <strong>{row.capabilityId ?? display.kind(row.kind ?? "")}</strong> ·{" "}
-                {display.value(row.value)}
-              </span>
-            </div>
+              <span
+                className="absolute top-1.5 -left-5 size-2 rounded-full bg-primary"
+                aria-hidden
+              />
+              <header className="flex flex-wrap items-center justify-between gap-1">
+                <strong className="break-all">
+                  {row.capabilityId ?? display.kind(row.kind ?? "")}
+                </strong>
+                <time className="text-xs text-muted-foreground">
+                  {timestamp(row.occurredAt ?? row.observedAt)}
+                </time>
+              </header>
+              <Evidence data={row.value} />
+            </li>
           ))}
-          {!query.data.length && <p className="empty-inline">{t("missing")}</p>}
-        </div>
+          {!query.data.length && (
+            <li className="empty-inline">{t("missing")}</li>
+          )}
+        </ol>
       )}
     </Modal>
   );

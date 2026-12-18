@@ -58,7 +58,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--panel-gap);
-  align-items: start;
+  align-items: stretch;
 }
 @container (min-width: 44rem) {
   .overview-operations { grid-template-columns: minmax(0, 3fr) minmax(15rem, 2fr); }
