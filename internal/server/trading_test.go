@@ -78,3 +78,35 @@ func TestDurableExecutionEvidence(t *testing.T) {
 		t.Fatal(err, n)
 	}
 }
+
+func TestCommonEquityCurve(t *testing.T) {
+	key := "curve"
+	_, call := protocolFixture(t, &key)
+	now := time.Now().UnixMilli()
+	for i, account := range []string{"desk:one", "desk:two", "desk:one"} {
+		_, token := tradingAgent(t, call, "paper")
+		call("PUT", "/agent/capabilities", tradingRegistry, token, 200)
+		call("PUT", "/agent/resources/inventory", fmt.Sprintf(`{"revision":1,"resourceRevision":0,"mode":"snapshot","observedAt":%d,"items":[{"id":"%s","value":{"account_id":"%s","broker":"paper","environment":"paper","display_name":"Test","currency":"USD","source":"feed","primary":%t,"equity":"1"}}]}`, now, account, account, i < 2), token, 200)
+		for j, v := range []string{"10.01", "9", "8.008"} {
+			if i == 1 && j == 1 {
+				continue
+			}
+			if i == 2 {
+				v = "1000"
+			}
+			call("POST", "/agent/reports", fmt.Sprintf(`{"records":[{"id":"e%d","kind":"equity","observedAt":%d,"data":{"accountId":"%s","currency":"USD","value":"%s"}}]}`, j, now-int64(3-j)*60000, account, v), token, 200)
+		}
+	}
+	path := "/trading/curve?environment=paper&currency=USD"
+	var curve struct {
+		Cohort   string
+		Accounts int
+		Points   []struct{ Equity, Change, DrawdownPct string }
+	}
+	decodeTest(t, call("GET", path+"&hours=1", "", "", 200), &curve)
+	if curve.Accounts != 2 || curve.Cohort == "" || len(curve.Points) != 2 || curve.Points[0].Equity != "20.02" || curve.Points[1].Change != "-4.004" || curve.Points[1].DrawdownPct != "20" {
+		t.Fatalf("%+v", curve)
+	}
+	call("GET", path+"&hours=3", "", "", 400)
+	call("GET", strings.Replace(path, "paper", "live", 1), "", "", 404)
+}

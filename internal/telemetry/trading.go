@@ -2,6 +2,8 @@ package telemetry
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"math/big"
 	"net/http"
@@ -136,6 +138,8 @@ type balance struct {
 	Broker       string `json:"broker"`
 	Currency     string `json:"currency"`
 	Equity       string `json:"equity"`
+	Cash         string `json:"cash"`
+	Buying       string `json:"buying_power"`
 	Daily        string `json:"daily_pnl"`
 	Primary      bool   `json:"primary"`
 	Completeness string `json:"completeness"`
@@ -152,6 +156,10 @@ type total struct {
 	Currency    string `json:"currency"`
 	Count       int    `json:"count"`
 	Equity      string `json:"equity,omitempty"`
+	Cash        string `json:"cash,omitempty"`
+	Buying      string `json:"buyingPower,omitempty"`
+	Cohort      string `json:"cohort"`
+	sources     []tradingRow
 	Daily       string `json:"dailyPnl,omitempty"`
 }
 type portfolio struct {
@@ -236,12 +244,23 @@ func accountProjection(rows []tradingRow) (portfolio, error) {
 		if !ok {
 			idx = len(p.Totals)
 			groups[key] = idx
-			p.Totals = append(p.Totals, total{Environment: key[0], Currency: key[1], Equity: "0", Daily: "0"})
+			p.Totals = append(p.Totals, total{Environment: key[0], Currency: key[1], Equity: "0", Daily: "0", Cash: "0", Buying: "0"})
 		}
 		t := &p.Totals[idx]
 		t.Count++
+		t.sources = append(t.sources, a.Sources[a.Selected])
+		t.Cash = sumKnown(t.Cash, selected.Cash)
+		t.Buying = sumKnown(t.Buying, selected.Buying)
 		t.Equity = sumKnown(t.Equity, selected.Equity)
 		t.Daily = sumKnown(t.Daily, selected.Daily)
+	}
+	// Bind a cached curve to the same reporting instances as the displayed balances.
+	for i, group := range p.Totals {
+		h := sha256.New()
+		for _, src := range group.sources {
+			h.Write([]byte(src.Associations.AccountID + "\x00" + src.StrategyID + "\x00" + src.InstanceID + "\x00"))
+		}
+		p.Totals[i].Cohort = hex.EncodeToString(h.Sum(nil))
 	}
 	slices.SortFunc(p.Totals, func(a, b total) int { return strings.Compare(a.Environment+a.Currency, b.Environment+b.Currency) })
 	return p, nil
@@ -250,19 +269,25 @@ func accountProjection(rows []tradingRow) (portfolio, error) {
 func (s *Service) accounts(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
+	if p, ok := s.loadPortfolio(ctx, w); ok {
+		httpapi.JSON(w, 200, p)
+	}
+}
+
+func (s *Service) loadPortfolio(ctx context.Context, w http.ResponseWriter) (portfolio, bool) {
 	rows, err := s.tradingRows(ctx, resourceProjection+` AND json_extract(d.definition,'$.capability.trading.semantic')='account_snapshot' ORDER BY s.mode,r.resource_id,s.id LIMIT 2001`, time.Now().UnixMilli())
 	if err != nil {
 		writeError(w, err)
-		return
+		return portfolio{}, false
 	}
 	if len(rows) > 2000 {
 		httpapi.Error(w, 413, "account_capacity", "Too many snapshots for a complete portfolio")
-		return
+		return portfolio{}, false
 	}
 	result, err := accountProjection(rows)
 	if err != nil {
 		writeError(w, err)
-		return
+		return portfolio{}, false
 	}
-	httpapi.JSON(w, 200, result)
+	return result, true
 }

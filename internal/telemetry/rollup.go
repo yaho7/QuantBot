@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/yaho7/QuantBot/internal/storage/metricsdb"
@@ -99,11 +98,7 @@ func (a *aggregate) merge(b aggregate) {
 func sum(first, second string) string {
 	x := exact(first)
 	x.Add(x, exact(second))
-	result := strings.TrimRight(strings.TrimRight(x.FloatString(18), "0"), ".")
-	if result == "-0" {
-		return "0"
-	}
-	return result
+	return decimalString(x, 18)
 }
 
 func bucketAt(at, resolution int64) int64 { return at / resolution * resolution }
