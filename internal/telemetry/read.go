@@ -17,6 +17,8 @@ import (
 )
 
 func (s *Service) RegisterBrowser(r chi.Router) {
+	r.Get("/monitor/status", s.fleet)
+	r.Get("/monitor/activity", s.activity)
 	r.Get("/trading/accounts", s.accounts)
 	r.Get("/trading/curve", s.curve)
 	r.Get("/trading/feed", s.tradingFeed)

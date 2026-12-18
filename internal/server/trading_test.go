@@ -110,3 +110,24 @@ func TestCommonEquityCurve(t *testing.T) {
 	call("GET", path+"&hours=3", "", "", 400)
 	call("GET", strings.Replace(path, "paper", "live", 1), "", "", 404)
 }
+
+func TestMonitorSummary(t *testing.T) {
+	key := "monitor"
+	_, call := protocolFixture(t, &key)
+	id, token := tradingAgent(t, call, "paper")
+	now := time.Now().UnixMilli()
+	call("POST", "/agent/reports", fmt.Sprintf(`{"records":[
+ {"id":"strategy","kind":"status","observedAt":%d,"data":{"state":"error","message":"Private details"}},
+ {"id":"log","kind":"log","observedAt":%d,"data":{"severity":"info","message":"Ready"}},
+ {"id":"equity","kind":"equity","observedAt":%d,"data":{"accountId":"desk","currency":"USD","value":"1234"}}
+ ]}`, now, now, now), token, 200)
+	var summary map[string]struct{ Equity, Error bool }
+	decodeTest(t, call("GET", "/monitor/status", "", "", 200), &summary)
+	if !summary[id].Error || !summary[id].Equity {
+		t.Fatal(summary)
+	}
+	body := call("GET", "/monitor/activity", "", "", 200).Body.String()
+	if !strings.Contains(body, "Ready") || strings.Contains(body, "Private details") {
+		t.Fatal(body)
+	}
+}
