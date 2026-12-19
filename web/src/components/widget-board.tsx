@@ -20,22 +20,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-  RiPulseLine as Activity,
-  RiExpandDiagonalLine as Maximize2,
-  RiNotification3Line as Bell,
-  RiLineChartLine as ChartNoAxesCombined,
-  RiDraggable as GripVertical,
-  RiGridLine as LayoutGridIcon,
-  RiLoader4Line as LoaderCircle,
-  RiEditLine as Pencil,
-  RiAddLine as Plus,
-  RiResetLeftLine as RotateCcw,
-  RiEqualizerLine as Settings2,
-  RiEqualizer2Line as SlidersHorizontal,
-  RiDeleteBin6Line as Trash2,
-  RiArrowGoBackLine as Undo2,
-} from "@remixicon/react";
+import { Activity, Maximize2, Bell, ChartNoAxesCombined, GripVertical, LayoutGridIcon, LoaderCircle, Pencil, Plus, RotateCcw, Settings2, SlidersHorizontal, Trash2, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   api,

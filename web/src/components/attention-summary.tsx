@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "../shared/page-links";
-import { RiArrowRightUpLine as ArrowUpRight } from "@remixicon/react";
+import { ArrowUpRight } from "lucide-react";
 import { Badge as ShadcnBadge } from "@/components/ui/badge";
 import { resource, type Command, type Datum, type Strategy } from "../shared/api";
 import { useLanguage } from "../shared/i18n";

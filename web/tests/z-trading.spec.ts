@@ -168,6 +168,8 @@ test("shared paper balance, partial order, execution and scoped confirmation", a
   await page.goto("/");
   const chart = page.getByRole("region", {name: "账户总权益"});
   await expect(chart.locator(".recharts-area-curve")).toBeVisible();
+  await expect(page.locator('[data-slot="card"]').first()).toHaveCSS("border-radius", "24px");
+  await expect(page.locator("body")).toHaveCSS("font-family", /Inter/);
   await chart.getByRole("radio", {name:"权益变动"}).click();
   await expect(chart.getByRole("radio", {name:"权益变动"})).toBeChecked();
   await page.locator('.topbar a[href="/accounts"]').click();
@@ -191,6 +193,13 @@ test("shared paper balance, partial order, execution and scoped confirmation", a
             () => document.documentElement.scrollWidth <= innerWidth,
           ),
         ).toBeTruthy();
+        await expect(page.locator(".monitor-panel").first()).toHaveCSS("border-radius", "24px");
+        await expect(page.locator(".topbar nav a").first()).toHaveCSS("border-radius", "18px");
+        if (path === "orders") {
+          for (const selector of ["#trade-symbol", "select", "button"]) {
+            await expect(page.locator(".trade-filters " + selector).first()).toHaveCSS("border-radius", "18px");
+          }
+        }
         await page.screenshot({
           path: info.outputPath(path + "-" + mode + "-" + width + ".png"),
           fullPage: true,
@@ -225,6 +234,7 @@ test("shared paper balance, partial order, execution and scoped confirmation", a
   await panel.getByRole("button").filter({ hasText: "下发指令" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button").last().click();
+  await expect(dialog).toHaveCSS("border-radius", "24px");
   await expect(dialog.getByText(/position-7/)).toBeVisible();
   await expect(dialog.getByText(/涉及人工持仓/)).toBeVisible();
 });

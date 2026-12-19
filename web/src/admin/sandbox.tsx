@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { RiClipboardLine as Clipboard, RiFlaskLine as FlaskConical, RiLoader4Line as LoaderCircle } from "@remixicon/react";
+import { Clipboard, FlaskConical, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { api, client, resource, type Strategy } from "../shared/api";
 import { useLanguage } from "../shared/i18n";

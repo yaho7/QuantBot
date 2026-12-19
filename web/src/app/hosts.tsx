@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RiArrowLeftLine as ArrowLeft, RiArrowRightUpLine as ArrowUpRight, RiServerLine as Server } from "@remixicon/react";
+import { ArrowLeft, ArrowUpRight, Server } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { Link } from "../shared/page-links";
 import { resource } from "../shared/api";

@@ -78,6 +78,7 @@
 }
 
 .admin-nav-group a {
+  border-radius: var(--qb-control-radius);
   display: flex;
   align-items: center;
   gap: calc(var(--spacing) * 2);

@@ -108,7 +108,7 @@ export default function ExecutionQuality({
             <ChartTooltip
               content={({ payload }) =>
                 payload?.length ? (
-                  <span className="border bg-card p-2">
+                  <span className="rounded-xl border bg-card p-2">
                     {d.field(metric)} ·{" "}
                     {decimalText(payload[0]?.payload?.exact)}
                   </span>

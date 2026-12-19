@@ -3,7 +3,7 @@ import { Badge as Chip } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { RiErrorWarningLine as CircleAlert, RiLoader4Line as LoaderCircle, RiCloseLine as X } from "@remixicon/react";
+import { CircleAlert, LoaderCircle, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useLanguage } from "./i18n";
 
@@ -92,13 +92,13 @@ export function Choices<T extends string>({ label, value, options, select, disab
 }) {
   return (
     <RadioGroup aria-label={label} value={value} disabled={disabled}
-      className={`qb-choices inline-flex max-w-full flex-wrap items-center gap-1 border bg-muted p-1 ${fill ? "w-full" : "w-fit"}`}
+      className={`qb-choices inline-flex max-w-full flex-wrap items-center gap-1 rounded-3xl bg-muted p-1 ${fill ? "w-full" : "w-fit"}`}
       data-size={size} onValueChange={next => {
         const option = options.find(option => option.value === next);
         if (option) select(option.value);
       }}>
       {options.map(option => (
-        <span key={option.value} className={`relative inline-flex items-center justify-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground has-data-checked:bg-background has-data-checked:text-foreground has-data-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-data-disabled:opacity-50 ${size === "sm" ? "min-h-7" : size === "lg" ? "min-h-10" : "min-h-8"} ${fill ? "flex-1" : ""}`}>
+        <span key={option.value} className={`relative inline-flex items-center justify-center gap-1.5 rounded-2xl px-2.5 text-xs font-medium text-muted-foreground has-data-checked:bg-background has-data-checked:text-foreground has-data-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-data-disabled:opacity-50 ${size === "sm" ? "min-h-7" : size === "lg" ? "min-h-10" : "min-h-8"} ${fill ? "flex-1" : ""}`}>
           <RadioGroupItem aria-label={option.label} value={option.value}
             className="absolute inset-0 size-full cursor-pointer opacity-0 after:inset-0" />
           {option.icon}

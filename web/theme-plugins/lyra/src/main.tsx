@@ -37,7 +37,7 @@ function SegmentedChoices({ label, options, value, onChange }: {
     <ToggleGroup
       aria-label={label}
       value={[value]}
-      className="flex max-w-full flex-wrap gap-1 bg-muted p-1"
+      className="flex max-w-full flex-wrap gap-1 rounded-3xl bg-muted p-1"
       onValueChange={([choice]) => { if (choice) onChange(choice); }}
     >
       {options.map(([id, text]) => (
@@ -365,7 +365,7 @@ function Dashboard() {
             </EmptyDescription></EmptyHeader>
           </Empty>
         ) : view === "list" ? (
-          <div className="min-w-0 rounded-lg border">
+          <div className="min-w-0 overflow-hidden rounded-[min(var(--radius-4xl),24px)] border">
             <Table>
               <TableHeader><TableRow>
                 <TableHead scope="col" className="pl-3">{label("策略名称", "Strategy")}</TableHead>

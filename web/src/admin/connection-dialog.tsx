@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { RiBookOpenLine as BookOpen, RiClipboardLine as Clipboard, RiRestartLine as RotateCw } from "@remixicon/react";
+import { BookOpen, Clipboard, RotateCw } from "lucide-react";
 import { api, client, resource, type Strategy } from "../shared/api";
 import { useLanguage } from "../shared/i18n";
 import { Choices, ErrorView, Modal } from "../shared/ui";

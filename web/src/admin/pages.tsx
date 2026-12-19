@@ -8,15 +8,7 @@ import { ConnectionDialog, type CreatedStrategy } from "./connection-dialog";
 import { useState, useSyncExternalStore } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "../shared/page-links";
-import {
-  RiAddLine as Plus,
-  RiDatabase2Line as Database,
-  RiDeleteBin6Line as Trash2,
-  RiLineChartLine as ChartNoAxesCombined,
-  RiListCheck2 as Queue,
-  RiPulseLine as Pulse,
-  RiRadioLine as Broadcast,
-} from "@remixicon/react";
+import { Plus, Database, Trash2, ChartNoAxesCombined, ListChecks, Activity, Radio } from "lucide-react";
 import { toast } from "sonner";
 import {
   api,
@@ -54,10 +46,10 @@ export function AdminDashboard() {
     maximumFractionDigits: digits,
   })} MiB`;
   const metrics = data ? [
-    { label: t("online"), value: data.onlineAgents, Icon: Pulse },
+    { label: t("online"), value: data.onlineAgents, Icon: Activity },
     { label: t("samples"), value: data.samples, Icon: Database },
-    { label: t("sseSubscribers"), value: data.sseSubscribers, Icon: Broadcast },
-    { label: t("queueDepth"), value: data.queueDepth, Icon: Queue },
+    { label: t("sseSubscribers"), value: data.sseSubscribers, Icon: Radio },
+    { label: t("queueDepth"), value: data.queueDepth, Icon: ListChecks },
   ] : [];
   return (
     <Page title={t("dashboard")}>

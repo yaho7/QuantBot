@@ -4,7 +4,7 @@ This React and TypeScript frontend covers the monitoring workspace, the separate
 
 ## Components and theme
 
-- `components.json` describes the official shadcn/ui preset `b5nglgBLHc` (Base Lyra, Neutral, Remix Icon, Outfit and Oxanium). Enabled buttons use a pointer cursor.
+- `components.json` describes the official shadcn/ui preset `b27GcrRo` (Base Rhea, Neutral, Lucide and Inter). Enabled buttons use a pointer cursor.
 - Use the generated components in `src/components/ui`, semantic Tailwind tokens, and the official registry for additions. Keep QuantBot workflows in the relevant page or feature module.
 - Use `ChartContainer` and Recharts 3 for charts. Preserve decimal strings for labels, readouts and tooltips. Treat numeric conversions as chart coordinates.
 - Support keyboard access, visible focus, localized control labels and layouts from phone to desktop. Preserve trading confirmation and the theme iframe boundary.

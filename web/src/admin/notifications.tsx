@@ -9,13 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import {
-  RiNotification3Line as Bell,
-  RiAddLine as Plus,
-  RiSendPlaneLine as Send,
-  RiEditLine as Pencil,
-  RiDeleteBin6Line as Trash2,
-} from "@remixicon/react";
+import { Bell, Plus, Send, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, client, resource } from "../shared/api";
 import { useLanguage } from "../shared/i18n";

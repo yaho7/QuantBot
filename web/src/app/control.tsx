@@ -10,7 +10,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { RiAlertLine as AlertTriangle, RiArrowRightUpLine as ArrowUpRight, RiLoader4Line as LoaderCircle } from "@remixicon/react";
+import { AlertTriangle, ArrowUpRight, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import {
   api,

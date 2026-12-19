@@ -2,7 +2,9 @@
 
 @layer qb-legacy {
 :root {
-  --qb-font-family: "Outfit Variable", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  /* Mirror the Rhea Card and Button recipes for application-owned surfaces. */
+  --qb-panel-radius: min(var(--radius-4xl), 24px);
+  --qb-control-radius: var(--radius-2xl);
   font-synthesis: none;
   --canvas: var(--background);
   --surface: var(--card);
@@ -74,7 +76,7 @@ button:not([data-slot]),
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--text);
-  border-radius: 9px;
+  border-radius: var(--qb-control-radius);
   cursor: pointer;
   transition:
     background 120ms,
@@ -116,7 +118,7 @@ select:not([data-slot]),
 textarea:not([data-slot]) {
   min-height: 40px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--qb-control-radius);
   background: var(--surface);
   color: var(--text);
   padding: 8px 11px;
@@ -198,7 +200,7 @@ pre {
   overflow-wrap: anywhere;
   padding: 18px;
   background: var(--raised);
-  border-radius: 8px;
+  border-radius: var(--qb-control-radius);
 }
 strong,
 dd,
@@ -224,7 +226,7 @@ small {
 .surface {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--qb-panel-radius);
   box-shadow: 0 5px 22px #25334a06;
 }
 .padded {
@@ -326,7 +328,7 @@ small {
   background: var(--surface);
   border: 1px solid var(--line);
   padding: 18px 22px;
-  border-radius: var(--radius);
+  border-radius: var(--qb-panel-radius);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -385,7 +387,7 @@ small {
   gap: 3px;
   padding: 3px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--qb-control-radius);
   background: var(--surface);
   width: fit-content;
 }
@@ -395,7 +397,7 @@ small {
   padding: 5px 12px;
   min-height: 31px;
   font-size: 12px;
-  border-radius: 6px;
+  border-radius: var(--qb-control-radius);
   color: var(--qb-muted);
   background: transparent;
 }
@@ -470,7 +472,7 @@ small {
   background: var(--raised);
   color: var(--qb-muted);
   padding: 3px 8px;
-  border-radius: 5px;
+  border-radius: var(--qb-control-radius);
   font-size: 11px;
   line-height: 1.5;
   white-space: nowrap;
@@ -697,7 +699,7 @@ small {
   color: var(--qb-muted);
   padding: 11px 12px;
   font-size: 13px;
-  border-radius: 8px;
+  border-radius: var(--qb-control-radius);
   margin: 2px 0;
 }
 .nav-group a.active {
@@ -798,7 +800,7 @@ td button {
 .secret {
   margin: 15px 0;
   padding: 14px;
-  border-radius: 8px;
+  border-radius: var(--qb-control-radius);
   background: var(--raised);
   display: flex;
   align-items: center;
@@ -847,7 +849,7 @@ td button {
   width: min(420px, 100%);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--qb-panel-radius);
   padding: 34px;
   box-shadow: 0 18px 60px #26334608;
 }
@@ -880,7 +882,7 @@ td button {
   flex-direction: column;
   gap: 12px;
   padding: 18px;
-  border-radius: var(--radius);
+  border-radius: var(--qb-panel-radius);
   background: var(--surface);
   border: 1px solid var(--line);
   min-width: 0;
@@ -929,7 +931,7 @@ td button {
   min-height: 24px;
   height: 24px;
   padding: 3px;
-  border-radius: 20px;
+  border-radius: var(--qb-control-radius);
   background: var(--line);
   display: block;
   border: 0;

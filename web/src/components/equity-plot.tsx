@@ -70,7 +70,7 @@ export default memo(function EquityPlot({
           content={({ payload }) => {
             const p = payload?.[0]?.payload;
             return p ? (
-              <div className="grid gap-1 border bg-popover p-2 text-sm text-popover-foreground shadow-sm">
+              <div className="grid gap-1 rounded-xl border bg-popover p-2 text-sm text-popover-foreground shadow-sm">
                 <time>{timestamp(p.at)}</time>
                 <strong>
                   {label} · {decimalText(p.exact)}

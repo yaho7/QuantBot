@@ -64,7 +64,7 @@ export default function ExecutionMarkers({ rows }: { rows: TradingRow[] }) {
             if (!p) return null;
             const r = p.row as TradingRow;
             return (
-              <div className="max-w-64 border bg-popover p-2 text-popover-foreground shadow-sm">
+              <div className="max-w-64 rounded-xl border bg-popover p-2 text-popover-foreground shadow-sm">
                 {timestamp(p.at)} · {labels[p.lane]}
                 <p className="wrap-anywhere">
                   {r.strategy} · {d.value(r.value.symbol ?? r.value.code)}{" "}

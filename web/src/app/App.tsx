@@ -20,18 +20,7 @@ import {
   useOutletContext,
 } from "react-router-dom";
 import { Link, NavLink } from "../shared/page-links";
-import {
-  RiWallet3Line,
-  RiFileList3Line,
-  RiLineChartLine as ChartNoAxesCombined,
-  RiDashboardLine as LayoutDashboard,
-  RiComputerLine as Monitor,
-  RiMoonLine as Moon,
-  RiSettings3Line as Settings,
-  RiEqualizer2Line as SlidersHorizontal,
-  RiSunLine as Sun,
-  RiLogoutBoxRLine as LogOut,
-} from "@remixicon/react";
+import { Wallet, ClipboardList, ChartNoAxesCombined, LayoutDashboard, Monitor, Moon, Settings, SlidersHorizontal, Sun, LogOut } from "lucide-react";
 import { Toaster } from "sonner";
 import {
   api,
@@ -59,9 +48,9 @@ import { ThemeFrame, themeStyle } from "../themes/host";
 
 const monitor = [
   ["/", "workbench", LayoutDashboard],
-  ["/accounts", "accounts", RiWallet3Line],
+  ["/accounts", "accounts", Wallet],
   ["/strategies", "strategies", ChartNoAxesCombined],
-  ["/orders", "execution", RiFileList3Line],
+  ["/orders", "execution", ClipboardList],
   ["/controls", "controls", SlidersHorizontal],
 ] as const;
 const appearanceIcons = { system: Monitor, light: Sun, dark: Moon } as const;

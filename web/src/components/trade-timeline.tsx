@@ -1,11 +1,5 @@
 import { lazy, Suspense } from "react";
-import {
-  RiAlarmWarningLine,
-  RiArrowRightDownLine,
-  RiArrowRightUpLine,
-  RiFileList3Line,
-  RiPulseLine,
-} from "@remixicon/react";
+import { Siren, ArrowDownRight, ArrowUpRight, ClipboardList, Activity } from "lucide-react";
 import { Button } from "./ui/button";
 import type { TradingRow } from "../app/portfolio";
 import { useDisplay } from "../shared/display";
@@ -36,13 +30,13 @@ export function TradeTimeline({
           const fill = row.semantic === "fill";
           const Icon = fill
             ? v.side === "buy"
-              ? RiArrowRightUpLine
-              : RiArrowRightDownLine
+              ? ArrowUpRight
+              : ArrowDownRight
             : row.semantic === "incident"
-              ? RiAlarmWarningLine
+              ? Siren
               : row.semantic === "signal"
-                ? RiPulseLine
-                : RiFileList3Line;
+                ? Activity
+                : ClipboardList;
           const keys = fill
             ? [
                 "side",
@@ -168,9 +162,9 @@ export function BalanceBars({
                   <span className="truncate" title={s.label}>
                     {s.label}
                   </span>
-                  <div className="h-2 bg-muted" aria-hidden>
+                  <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
                     <div
-                      className="h-full bg-primary"
+                      className="h-full rounded-full bg-primary"
                       style={{ width: (max ? (100 * s.value) / max : 0) + "%" }}
                     />
                   </div>

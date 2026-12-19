@@ -10,16 +10,7 @@ import { lazy, Suspense, memo, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { Link } from "../shared/page-links";
-import {
-  RiArrowRightUpLine as ArrowUpRight,
-  RiArrowRightSLine as ChevronRight,
-  RiArrowDownSLine as ChevronDown,
-  RiAlarmWarningLine as AlarmWarning,
-  RiCheckboxCircleLine as CheckboxCircle,
-  RiGridLine as LayoutGrid,
-  RiQuestionLine as Question,
-  RiEqualizer2Line as SlidersHorizontal,
-} from "@remixicon/react";
+import { ArrowUpRight, ChevronRight, ChevronDown, Siren, CircleCheck, LayoutGrid, CircleHelp, SlidersHorizontal } from "lucide-react";
 import {
   resource,
   type Strategy,
@@ -250,9 +241,9 @@ function PortfolioSnapshot({ strategy, picker }: { strategy: Strategy; picker: R
 function OperationsQueue({ attention }: { attention: OverviewAttention }) {
   const { t } = useLanguage();
   const items = [
-    { label: t("confirmation"), count: attention.waitingCount, to: "/admin/activity?status=confirmation_required", Icon: CheckboxCircle },
-    { label: t("unknown"), count: attention.unknownCount, to: "/admin/activity?status=unknown", Icon: Question },
-    { label: t("recentWarnings"), count: attention.recentCount, to: "/admin/alerts", Icon: AlarmWarning },
+    { label: t("confirmation"), count: attention.waitingCount, to: "/admin/activity?status=confirmation_required", Icon: CircleCheck },
+    { label: t("unknown"), count: attention.unknownCount, to: "/admin/activity?status=unknown", Icon: CircleHelp },
+    { label: t("recentWarnings"), count: attention.recentCount, to: "/admin/alerts", Icon: Siren },
   ] as const;
   return (
     <Card role="region" aria-labelledby="overview-queue" className="overview-queue min-w-0">

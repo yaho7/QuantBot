@@ -1,3 +1,8 @@
+/* Keep the first and last values clear of the curved table edges. */
+@media (min-width: 701px) {
+  .trade-table :is(th, td):first-child { padding-inline-start: 20px; }
+  .trade-table :is(th, td):last-child { padding-inline-end: 20px; }
+}
 /* Show a labelled record on narrow screens so evidence remains visible. */
 @media (max-width: 700px) {
   .trade-table, .trade-table tbody { display: block; }

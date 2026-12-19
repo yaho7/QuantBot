@@ -3,7 +3,7 @@
   position: absolute; right: 0; bottom: 0; z-index: 3;
   width: 36px; height: 36px; min-height: 36px;
   display: grid; place-items: center; padding: 0;
-  border: 0; border-radius: 10px 0 10px 0;
+  border: 0; border-radius: var(--qb-control-radius) 0 var(--qb-panel-radius) 0;
   background: var(--raised); color: var(--qb-muted);
   cursor: nwse-resize; touch-action: none; user-select: none;
 }

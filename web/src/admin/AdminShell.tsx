@@ -2,21 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import {
-  RiArrowLeftLine as ArrowLeft,
-  RiNotification3Line as Bell,
-  RiLineChartLine as ChartNoAxesCombined,
-  RiFileList3Line as ClipboardList,
-  RiHistoryLine as History,
-  RiDatabase2Line as Database,
-  RiDashboardLine as LayoutDashboard,
-  RiMenuLine as Menu,
-  RiPaletteLine as Palette,
-  RiServerLine as Server,
-  RiSendPlaneLine as SendPlane,
-  RiSettings3Line as Settings,
-  RiShieldLine as Shield,
-} from "@remixicon/react";
+import { ArrowLeft, Bell, ChartNoAxesCombined, ClipboardList, History, Database, LayoutDashboard, Menu, Palette, Server, Send, Settings, Shield } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { version } from "../../package.json";
 import { RecentAlertBadge } from "../components/attention-summary";
@@ -38,7 +24,7 @@ const management = [
     "管理",
     [
       ["strategies", "strategies", ChartNoAxesCombined],
-      ["notifications", "notifications", SendPlane],
+      ["notifications", "notifications", Send],
     ],
   ],
   ["外观", [["themes", "themes", Palette]]],

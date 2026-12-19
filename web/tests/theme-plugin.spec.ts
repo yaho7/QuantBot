@@ -38,7 +38,7 @@ test("Lyra is an optional isolated package and Classical stays the default", asy
   await expect(page.getByRole("link", { name: "下载 Lyra 主题包", exact: true })).toHaveAttribute("href", "/lyra-theme.zip");
   await page.getByRole("button", { name: "安装 Lyra 主题", exact: true }).click();
   const card = page.locator("article").filter({ has: page.getByRole("heading", { name: "Lyra", exact: true }) });
-  await expect(card).toContainText("2.0.1");
+  await expect(card).toContainText("2.0.2");
   expect((await (await request.get("/api/theme")).json()).id).toBe("classical");
   await card.getByRole("button", { name: "启用主题", exact: true }).click();
   await expect(card).toContainText("使用中");

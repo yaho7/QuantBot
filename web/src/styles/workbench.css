@@ -38,8 +38,8 @@
 
 .workbench-shell .topbar nav {
   display: flex;
-  align-self: stretch;
-  align-items: stretch;
+  align-self: center;
+  align-items: center;
   min-inline-size: 0;
   gap: var(--spacing-1);
 }
@@ -51,14 +51,13 @@
   align-items: center;
   min-block-size: 2.75rem;
   padding: var(--spacing-1) var(--spacing-3);
-  border-radius: 0;
+  border-radius: var(--qb-control-radius);
   font-size: var(--font-size-base);
   font-weight: 500;
   color: var(--qb-muted);
 }
 
 .workbench-shell .topbar nav a {
-  border-block-end: 2px solid transparent;
   white-space: nowrap;
 }
 
@@ -73,7 +72,6 @@
 
 .workbench-shell .topbar nav a.active {
   background: var(--raised);
-  border-block-end-color: var(--primary);
   color: var(--text);
 }
 
@@ -100,7 +98,7 @@
 .admin-shell .admin-main .surface {
   background: var(--surface);
   box-shadow: none;
-  border-radius: 0;
+  border-radius: var(--qb-panel-radius);
 }
 
 .workbench-shell.native-workbench[data-theme="classical"] .strategy-card:hover {

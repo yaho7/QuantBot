@@ -102,6 +102,7 @@ export function RecentActivity({
           .map((e) => (
             <li key={e.id} className="min-w-0">
               <button
+                data-slot="activity-entry"
                 className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 text-left hover:bg-muted sm:grid-cols-[9rem_minmax(0,1fr)_auto]"
                 onClick={() => (e.command ? inspect(e.command) : select(e))}
               >

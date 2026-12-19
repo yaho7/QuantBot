@@ -1,10 +1,5 @@
 import { Button } from "@/components/ui/button";
-import {
-  RiFileCopyLine as Copy,
-  RiLoader4Line as LoaderCircle,
-  RiEyeLine as Eye,
-  RiEyeOffLine as EyeOff,
-} from "@remixicon/react";
+import { Copy, LoaderCircle, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "../shared/i18n";
 

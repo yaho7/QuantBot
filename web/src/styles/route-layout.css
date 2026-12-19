@@ -51,7 +51,8 @@
 .monitor-panel {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--qb-panel-radius);
+  overflow: clip;
   box-shadow: none;
 }
 .overview-operations {
@@ -70,6 +71,7 @@
 :is(.overview-content, .strategy-intro) [data-slot="card-header"] :is(h2, p),
 .strategy-intro .portfolio-amount h2 { margin: 0; }
 .overview-queue-link {
+  border-radius: var(--qb-control-radius);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
@@ -98,7 +100,7 @@
   min-block-size: calc(var(--portfolio-plot-height) + var(--spacing-8));
 }
 .overview-chart-empty {
-  border-radius: var(--radius-2);
+  border-radius: var(--qb-control-radius);
   background: var(--raised);
 }
 .overview-status-dot {

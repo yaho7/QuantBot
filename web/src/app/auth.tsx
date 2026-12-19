@@ -5,7 +5,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RiLoader4Line as LoaderCircle } from "@remixicon/react";
+import { LoaderCircle } from "lucide-react";
 import { version } from "../../package.json";
 import { BrandIcon } from "../components/brand-icon";
 import { z } from "zod";

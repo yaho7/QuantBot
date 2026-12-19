@@ -1,15 +1,6 @@
 /* QuantBot UI refinement — designed to layer on the existing 3.0 styles.
    Scoped theme treatments preserve custom theme and control security boundaries. */
 
-/* Classical content surfaces. The workbench navigation lives in workbench.css. */
-.workbench-shell[data-theme="classical"] .surface,
-.workbench-shell[data-theme="classical"] .summary-card,
-.workbench-shell[data-theme="classical"] .control-card {
-  background: color-mix(in srgb, var(--surface) 95%, transparent);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: 0 2px 5px rgba(14, 34, 65, 0.025), 0 10px 32px rgba(14, 34, 65, 0.035);
-}
 .workbench-shell[data-theme="classical"] .page-header h1 {
   font-size: clamp(22px, 2.2vw, 30px);
   font-weight: 600;
@@ -112,18 +103,12 @@
   padding-block: 13px;
 }
 .workbench-shell[data-theme="classical"] .badge {
-  border-radius: 6px;
+  border-radius: var(--qb-control-radius);
   font-weight: 590;
   padding: 3px 7px;
 }
 .workbench-shell[data-theme="classical"] .filter-bar {
   gap: 9px;
-}
-.workbench-shell[data-theme="classical"] .filter-bar select,
-.workbench-shell[data-theme="classical"] .search-field input,
-.workbench-shell[data-theme="classical"] .segmented,
-.workbench-shell[data-theme="classical"] .view-switch {
-  border-radius: 10px;
 }
 .workbench-shell[data-theme="classical"] .widget {
   min-height: 122px;
@@ -180,7 +165,7 @@
   overflow: clip;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--qb-panel-radius);
   box-shadow: 0 4px 18px #182c4705;
 }
 .qb-detail-disclosure > summary {
@@ -295,7 +280,6 @@
 
 /* 4. Admin: Komari-like compact, consistent page hierarchy. */
 .admin-shell {
-  --radius: 13px;
   --gap: 15px;
 }
 .admin-shell .sidebar {
@@ -472,6 +456,6 @@
   font-size: 12px;
   border: 1px dashed var(--line);
   padding: 12px;
-  border-radius: 10px;
+  border-radius: var(--qb-control-radius);
   background: color-mix(in srgb, var(--raised) 60%, transparent);
 }
