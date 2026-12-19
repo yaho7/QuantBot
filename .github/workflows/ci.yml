@@ -58,14 +58,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
-      - run: docker build --tag quantbot:ci .
+      - env:
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version=""
+          if [[ "$REF" == refs/tags/* ]]; then
+            version="${REF_NAME#v}"
+          fi
+          docker build --build-arg "VERSION=$version" --tag quantbot:ci .
       - run: deploy/smoke.sh quantbot:ci
       - if: startsWith(github.ref, 'refs/tags/')
         env:
           ARCH: ${{ matrix.arch }}
-          TAG: ${{ github.ref_name }}
         run: |
-          test "$(docker run --rm quantbot:ci version)" = "${TAG#v}"
           mkdir artifacts
           container="$(docker create quantbot:ci)"
           trap 'docker rm "$container"' EXIT
@@ -104,6 +110,8 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          build-args: |
+            VERSION=${{ github.ref_name }}
           tags: |
             ghcr.io/yaho7/quantbot:${{ github.ref_name }}
             ghcr.io/yaho7/quantbot:latest

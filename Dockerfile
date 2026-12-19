@@ -6,6 +6,7 @@ COPY web/ ./
 RUN npm run build
 
 FROM golang:1.26-bookworm AS build
+ARG VERSION=""
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -14,7 +15,10 @@ COPY agent/*.go ./agent/
 COPY internal/ ./internal/
 COPY web/embed.go ./web/
 COPY --from=frontend /src/web/dist/ ./web/dist/
-RUN CGO_ENABLED=1 go build -trimpath -tags "netgo osusergo sqlite_omit_load_extension" -ldflags '-s -w -linkmode external -extldflags "-static"' -o /out/quantbot ./cmd/quantbot
+RUN LDFLAGS='-s -w -linkmode external -extldflags "-static"' \
+    && VER="${VERSION#v}" \
+    && if [ -n "$VER" ]; then LDFLAGS="$LDFLAGS -X github.com/yaho7/QuantBot/internal/buildinfo.Version=$VER"; fi \
+    && CGO_ENABLED=1 go build -trimpath -tags "netgo osusergo sqlite_omit_load_extension" -ldflags "$LDFLAGS" -o /out/quantbot ./cmd/quantbot
 
 FROM debian:bookworm-slim
 LABEL org.opencontainers.image.source="https://github.com/yaho7/QuantBot" \
