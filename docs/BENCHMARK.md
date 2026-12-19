@@ -64,3 +64,41 @@ docker run --rm --platform linux/arm64 --cpus 2 --memory 2g \
 | Telemetry, commands, SSE and themes | 30,000 | 14,830 | 0.32 | 166 |
 
 The mixed run completed 100 command lifecycles and held 500 SSE subscribers. It switched between Classic and Lumina 250 times and read back the selection after every change. Theme activation took 8.53 ms at P95 and 15.18 ms at P99. All workloads matched the expected sample counts with no request errors or retries. See [raw results](benchmarks/linux-2cpu) for CPU, P50/P95/P99, queue peaks, WAL sizes and duplicate acknowledgements. These are short load tests; no long-duration soak was run.
+
+## Trading monitor comparison
+
+[Raw run records and local query timings](benchmarks/trading-monitor.json) include duplicate acknowledgements, WAL sizes, queue depth, CPU, RSS and latency distributions. The service ran locally on Darwin arm64 with Go 1.27.4 and GOMAXPROCS=2. This run had no VPS memory cap. The same HTTP driver at `3955133` launched fresh isolated builds of `94bb23e` and `3955133`. Subsequent changes to the account table and host capacity ID validation are outside the measured ingestion path.
+
+For each pair use `-agents 100 -parallel 32` with the cycle count below. Run each pair three times, reversing the order on the second trial. Values are medians of three measurements for each column. The latency percentiles are for report requests.
+
+| Cycles | Build | Writes/s | P50 ms | P95 ms | P99 ms | CPU % | Peak RSS MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | Baseline | 2550.55 | 5.91 | 9.69 | 13.99 | 118.55 | 154.34 |
+| 10 | Candidate | 2125.33 | 7.05 | 11.62 | 13.90 | 217.72 | 155.34 |
+| 100 | Baseline | 2307.84 | 6.68 | 11.31 | 15.79 | 127.95 | 158.14 |
+| 100 | Candidate | 2313.76 | 6.63 | 11.40 | 15.94 | 123.83 | 158.80 |
+
+The sustained median changed by +0.26% while P95 increased by 0.09 ms. The short run lost 16.7% throughput with a higher CPU median. The short candidate trials spanned 2093–2639 writes/s. Earlier development runs also varied in direction (roughly 2463 → 2093 and 2206 → 2773 writes/s). No reproducible throughput gain is established. Investigate CPU with longer repeated runs on a dedicated target before sizing production.
+
+| Additional candidate workload | New records | Writes/s | Report P95 ms | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Idle, 2 seconds | 0 | 0 | — | 87.0 |
+| 10 Agents × 10 cycles | 100 | 551 | 15.06 | 95.4 |
+| 1000 Agents × 3 cycles, parallel 96 | 3000 | 3353 | 30.15 | 163.8 |
+| 100 Agents × 10 cycles × 50 samples, parallel 64 | 50000 | 26038 | 117.41 | 165.3 |
+| 100 Agents × 10 cycles, 12 controls, 100 SSE, 2 theme switches, parallel 48 | 1000 | 2560 | 13.83 | 160.2 |
+
+Across all 17 archived runs including baseline, 120,100 sent records matched inserted acknowledgements and the persisted increase. The driver observed 5,189 duplicate acknowledgements with no reported rejections or write failures. The driver exercises standard telemetry, and its mixed workload installs the bundled Lyra package before switching to it and back to Classical.
+
+### Authenticated trading reads
+
+The local paper replay database started with one strategy, 13,053 profile events and 60,184 standard samples. With the replay running, a single loopback Python HTTP client polled the following GET paths in rotation. Discard the first round and measure 50 rounds including response parsing. Times use nearest ranks. Both feeds returned 50 rows. This measures warm local reads on `4709547`. It does not estimate many-account, cold-disk or concurrent reader performance.
+
+| Path under /api | P50 ms | P95 ms | P99 ms |
+| --- | ---: | ---: | ---: |
+| trading/accounts | 0.39 | 0.46 | 0.55 |
+| trading/curve?environment=paper&currency=USD&hours=24 | 0.49 | 0.55 | 0.61 |
+| trading/feed?view=fills | 1.20 | 1.34 | 1.44 |
+| trading/feed?view=events | 0.63 | 0.77 | 0.89 |
+| monitor/activity | 0.86 | 0.97 | 1.41 |
+| monitor/status | 0.35 | 0.43 | 0.48 |
