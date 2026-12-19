@@ -29,7 +29,7 @@ func (s *Service) capacity(w http.ResponseWriter, r *http.Request) {
 	if query.Has("reservePercent") {
 		reserve, err = strconv.Atoi(query.Get("reservePercent"))
 	}
-	if err != nil || reserve < 0 || reserve > 90 || !identity.MatchString(strategyID) || !identity.MatchString(instanceID) {
+	if err != nil || reserve < 0 || reserve > 90 || !strategyIdentity.MatchString(strategyID) || !identity.MatchString(instanceID) {
 		httpapi.Error(w, 400, "invalid_estimate", "Select an instance and a reserve between 0 and 90 percent")
 		return
 	}

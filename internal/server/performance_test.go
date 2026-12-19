@@ -83,6 +83,11 @@ func TestHostPerformanceAcrossMachines(t *testing.T) {
 		return send(http.MethodGet, "/hosts/"+id+"/capacity?strategyId="+strategy+"&instanceId="+instance, nil, bearer, status)
 	}
 	capacity(vps, "vps", "-", 401)
+	// Both prefixes occur in generated IDs. Unknown but valid strategies reach the membership lookup.
+	for _, prefix := range []string{"-", "_"} {
+		send("GET", "/hosts/"+vps+"/capacity?strategyId="+prefix+strings.Repeat("A", 21)+"&instanceId=vps", nil, "", 404)
+	}
+	capacity(vps, "_invalid", "", 400)
 	if outcome := capacity(vps, "vps", "", 200); outcome["additional"] != float64(2) || outcome["source"] != "latest" || outcome["bottleneck"] != "cpu" {
 		t.Fatalf("bad latest-sample estimate: %v", outcome)
 	}

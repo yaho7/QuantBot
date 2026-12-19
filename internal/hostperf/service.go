@@ -24,6 +24,8 @@ import (
 
 const freshness = 60 * time.Second
 
+// Strategy IDs encode 16 random bytes as unpadded base64url. Instance IDs are Agent-defined.
+var strategyIdentity = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
 var identity = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$`)
 var errConflict = errors.New("performance_conflict")
 var errSample = errors.New("invalid_sample")
