@@ -1,5 +1,7 @@
 # QuantBot 3.0 acceptance matrix
 
+For the subsequent trading monitor changes see the [integration, verification and limitations report](TRADING_REVIEW.md).
+
 The previous product baseline is commit `9f96182`. Prior-version tests informed the scenario list; the evidence below is from 3.0.
 
 | Area | Verification |

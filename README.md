@@ -41,7 +41,9 @@ Open the [local console](http://127.0.0.1:23456/) and create an administrator. C
 
 For Mac/VPS resource monitoring and planning how many similar instances can run, see [host performance and capacity](docs/HOST_PERFORMANCE.md).
 
-The running service publishes JSON Schema at `/api/agent/schemas/agent.json` and `/api/agent/schemas/report.json`.
+The running service publishes `agent.json`, `report.json` and `trading.json` under `/api/agent/schemas/`.
+
+See the [trading monitor verification report](docs/TRADING_REVIEW.md) for acceptance results, measurements and limits.
 
 ## Development checks
 
