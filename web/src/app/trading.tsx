@@ -409,7 +409,7 @@ export function Accounts() {
       {!!data?.accounts.length && (
         <>
           <div className="monitor-panel min-w-0 overflow-hidden">
-            <Table className="trade-table">
+            <Table className="trade-table account-table">
               <TableHeader>
                 <TableRow>
                   {[
@@ -441,6 +441,7 @@ export function Accounts() {
                           <Button
                             variant="ghost"
                             data-account=""
+                            className="h-auto max-w-full justify-start px-1 text-left"
                             aria-pressed={key === focus}
                             onClick={() => setFocus(key === focus ? "" : key)}
                           >
@@ -449,7 +450,10 @@ export function Accounts() {
                             >
                               {t(a.environment)}
                             </Badge>
-                            {d.value(row.value.display_name)} · {a.accountId}
+                            <span className="grid min-w-0 gap-0.5 whitespace-normal">
+                              {d.value(row.value.display_name)}
+                              <span className="text-xs font-normal text-muted-foreground">{a.accountId}</span>
+                            </span>
                           </Button>
                         </TableCell>
                         <TableCell>
@@ -464,12 +468,13 @@ export function Accounts() {
                         <TableCell>
                           <Button
                             variant="link"
+                            className="h-auto max-w-full flex-col items-start gap-0.5 whitespace-normal px-0 text-left"
                             onClick={() => setSelected(row)}
                           >
-                            {row.strategy}{" "}
-                            {index === a.selected
-                              ? "· " + t("tradePrimary")
-                              : ""}
+                            {row.strategy}
+                            {index === a.selected && (
+                              <span className="text-xs font-normal text-muted-foreground">{t("tradePrimary")}</span>
+                            )}
                           </Button>
                         </TableCell>
                         {[
@@ -485,7 +490,7 @@ export function Accounts() {
                             {k === "equity" && d.value(row.value.currency)}
                           </TableCell>
                         ))}
-                        <TableCell>
+                        <TableCell data-label={d.field("Observed at")} className="whitespace-normal">
                           {timestamp(row.observedAt)}{" "}
                           {row.stale && t("staleData")}
                         </TableCell>

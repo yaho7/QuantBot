@@ -1,20 +1,23 @@
 /* Keep the first and last values clear of the curved table edges. */
-@media (min-width: 701px) {
+@media (min-width: 901px) {
   .trade-table :is(th, td):first-child { padding-inline-start: 20px; }
   .trade-table :is(th, td):last-child { padding-inline-end: 20px; }
 }
 /* Show a labelled record on narrow screens so evidence remains visible. */
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   .trade-table, .trade-table tbody { display: block; }
   .trade-table thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
   .trade-table tbody tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 10px 12px;
+    padding: 14px 16px;
     gap: 6px 14px;
     align-items: center;
   }
   .trade-table td {
+    border-top: none;
+    min-width: 0;
+    max-width: none;
     white-space: normal;
     overflow-wrap: anywhere;
     padding: 3px 0;
@@ -34,7 +37,12 @@
   }
   .trade-table td:nth-child(even) { text-align: right; }
   .trade-table td[colspan] { grid-column: span 2; }
-  .trade-table td:has(> button[data-account]) { grid-column: span 2; }
+  .trade-table td > a { max-width: 100%; white-space: normal; }
+  .account-table td:is(:first-child, :last-child) { grid-column: span 2; }
+  .account-table td:nth-child(even) { text-align: start; }
+  .account-table td:nth-child(odd):not(:first-child) { text-align: end; }
+  .account-table td:nth-child(3) button { align-items: end; text-align: end; }
+  .account-table td:last-child { display: flex; justify-content: space-between; gap: 8px; }
 }
 [data-sign="loss"] { color: var(--destructive); }
 [data-sign="gain"] { color: var(--success); }
