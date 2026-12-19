@@ -104,6 +104,7 @@ Add quantbot.json to .gitignore. Preserve the strategy's local operation on disc
 Read /api/agent/schemas/agent.json and /api/agent/schemas/report.json on that host.
 For trading profile v1 also read /api/agent/schemas/trading.json. Verify the session mode and explicitly declare the account, primary source and control scope.
 Use the existing HTTP client and startup lifecycle with bounded I/O and retries.
+Set a standard User-Agent header (e.g., a normal browser User-Agent instead of default Python-urllib, Go-http-client, or curl) and Accept: application/json on every HTTP request so reverse proxies and CDN/WAF rules do not block or ban the agent.
 
 Generate a new bootId per process start and send it as the only field in
 POST /api/agent/session. QuantBot derives the stable Agent identity from the Token.
