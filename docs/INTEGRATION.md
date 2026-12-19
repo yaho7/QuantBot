@@ -10,6 +10,10 @@ examples. Copy the production Token separately into the private local file descr
 
 Read the [Agent protocol](AGENT_PROTOCOL.md), [declaration and batch schemas](../internal/server/schemas/agent.json), and [standard report record schema](../internal/telemetry/schemas/report.json).
 
+## Optional trading client
+
+Use the [paper replay and Python SDK guide](TRADING.md) for a scoped paper strategy and the [LumiBot observer](../examples/v3/lumibot_monitor.py) for independent iteration metrics. Use the current token field, validate mode and keep local journals outside the checkout. Direct HTTP clients remain supported.
+
 ## Validate in Sandbox
 
 The strategy connection dialog opens on **Sandbox test**. Switch to **Production** to view the permanent credentials. Creating a strategy
@@ -98,6 +102,7 @@ Read endpoint, key and token at startup. Use token as the Bearer
 credential and keep key as a credential ID for reference. Use a plain URL for endpoint.
 Add quantbot.json to .gitignore. Preserve the strategy's local operation on disconnect.
 Read /api/agent/schemas/agent.json and /api/agent/schemas/report.json on that host.
+For trading profile v1 also read /api/agent/schemas/trading.json. Verify the session mode and explicitly declare the account, primary source and control scope.
 Use the existing HTTP client and startup lifecycle with bounded I/O and retries.
 
 Generate a new bootId per process start and send it as the only field in

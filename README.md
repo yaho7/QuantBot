@@ -4,6 +4,12 @@ QuantBot is an HTTP monitoring and remote-control console for independently depl
 
 Use **Workbench** to see strategy data and controls. In **Administration → Strategies → API**, copy the connection information for your local [`quantbot.json`](docs/INTEGRATION.md#local-agent-configuration) or copy the [AI integration prompt](docs/INTEGRATION.md#ai-integration-prompt).
 
+## Trading monitor
+
+[Run the paper replay](docs/TRADING.md#try-the-paper-replay) to try account grouping, allocation and position reconciliation, order transitions, partial fills, slippage and scoped commands. Use the optional [Python client](sdk/python) or send HTTP directly. Strategies retain their broker credentials and local safety checks.
+
+For an unpublished checkout use [the source build](docs/DEPLOYMENT.md#run-this-checkout) or `go run ./cmd/quantbot serve`. The Compose file below tracks the published image.
+
 ## Docker Compose
 
 Save [compose.yml](compose.yml) and start the single container. Docker Compose keeps both databases in `./data`. The image prepares the data directory and uses the loopback port automatically.
@@ -45,6 +51,7 @@ go vet ./...
 
 cd web
 npm ci
+npm run typecheck
 npm run build
 npm run test:unit
 npx playwright install chromium

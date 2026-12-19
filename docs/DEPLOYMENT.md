@@ -31,6 +31,27 @@ services:
 
 Use the bridge gateway reported by `docker inspect` for a proxy connecting through the Docker host's published port, or a fixed proxy container address on a shared network. See the [Caddy configuration](../deploy/Caddyfile).
 
+## Run this checkout
+
+The default compose.yml pulls a published image. For a local source build, use this overlay beside compose.yml as `compose.source.yml`. The Dockerfile builds both the Vite assets and the Go service.
+
+```yaml
+services:
+  quantbot:
+    build: .
+    image: quantbot:local
+```
+
+```sh
+docker compose -f compose.yml -f compose.source.yml up -d --build
+```
+
+For an existing Go installation, first pause external publishers, reconcile outstanding commands, stop the service and [back up both databases and keys](#go-data-backup-and-restore). Preserve the previous binary or image. Start the new build with the same data directory. It applies [additive schema changes](DATABASE.md#trading-profile-storage) on startup. Check health, log in and verify your inventory before reconnecting Agents one by one. Use a fresh directory for a pre-Go deployment.
+
+Update Agents to read mode and resourceRevisions and opt into [trading v1](TRADING.md). Older standard reports remain on their strategy pages. Populate new account and fill projections with explicit declarations and fresh snapshots. Do not double-publish executions through both report formats. The optional Lyra ZIP must be installed separately to update an existing installation.
+
+To roll back, stop publishers and the new service, restore the original archive into a separate empty directory with the previous build, and start that build against the restored directory. A restore loses subsequent writes. Before resuming, reconcile the intervening commands and executions against the external journal. Never automatically reissue them.
+
 ## Native Linux
 
 Run `bash install.sh --ref v3.1.5` to install the Linux amd64 or arm64 release into `~/.local/bin`. The installer verifies the published SHA-256 checksum and binary version before replacing the executable.

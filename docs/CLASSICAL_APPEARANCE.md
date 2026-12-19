@@ -2,7 +2,7 @@
 
 Classical (`classical`) is the default interface. The overview opens with a
 full-width equity chart. Strategy status and the attention queue sit below it,
-followed by the saved widget board. The workbench uses a single sticky top bar
+followed by recent fills and the saved widget board. The workbench uses a single sticky top bar
 with navigation aligned beside the brand. Links display icons only when there
 is insufficient room for their labels. Strategy detail
 places runtime status beside equity on desktop and stacks the panels on mobile.
@@ -15,7 +15,7 @@ Classical. The host handles administration, strategy pages, and command confirma
 
 Settings > Appearance supports System, Light, and Dark. The selected mode is
 applied to both the monitoring workspace and administration and synchronized
-across tabs in the current browser. The Lyra preset uses a neutral palette.
+across tabs in the current browser. The host and optional Lyra theme use the [Rhea preset](SHADCN_UI.md).
 
 Language selection (Simplified Chinese / English) is in Administration >
 Settings. The appearance toggle is in the administration toolbar.
@@ -34,12 +34,13 @@ its own suggestions and stores independent order, visibility, width, and height.
 Changes are saved after 500ms of inactivity, with one request in flight at a time.
 The UI shows pending/saved/error state. Failed saves retain the draft for retry;
 Undo is itself saved. Done is available after the current draft is persisted.
-Scrollbar tracks are hidden; scrollable card content uses subtle edge shadows.
+Scrollable cards display directional hints when more content is available.
 
 ## Dashboard interaction
 
-- The status panel shows online and offline counts. Select a strategy in the
-  panel or from the equity chart to change the series. Hosts, Activity, and
+- The status panel shows online and offline counts. When trading balances
+  are available, choose the environment and currency group above the equity
+  chart. See [account semantics](TRADING.md#accounts-and-history). Hosts, Activity, and
   Alerts are under Monitoring in Administration. Recent alert counts appear on
   the workbench administration icon, the administration Alerts item, and the
   mobile administration toolbar.

@@ -4,6 +4,12 @@ QuantBot opens two SQLite WAL databases with FULL durability, a single writer an
 
 A mixed upload may commit to the control database before its metrics transaction is admitted. The client uses the original identifiers to retry. QuantBot acknowledges accepted metric records only after their raw rows, latest values and aggregate updates commit. The metric write queue capacity and transaction batch size count requests. Each request is bounded to 250 records and 512 KiB.
 
+## Trading profile storage
+
+Control migration [020](../internal/storage/migrations/control/020.sql) adds trading_events, indexed for account, strategy, occurrence, trace, order and replay. It preserves the publishing revision, instance, boot, occurrence, observation and server receive times. The primary deduplication key is strategy, capability and record ID. Fill versions also have a unique strategy/account/fill/version index. These events remain in control.db without automatic expiry. Include their growth in capacity and backup planning.
+
+[021](../internal/storage/migrations/control/021.sql) adds monitor_conditions and delivery triggers. Current balances, positions, open orders and risk snapshots reuse resource_items. Metrics [008](../internal/storage/migrations/metrics/008.sql) adds partial indexes for fleet and activity reads. Historical equity uses existing rollups. No migration fabricates account identities or converts standard trade events to declared fills.
+
 ## Rollups
 
 Equity, custom metrics and OHLCV are aggregated by strategy, instance and series at 1m, 5m, 1h and 1d. Each inserted raw sample contributes once in the same transaction. Late data within the seven-day window updates every affected bucket. Time and report ID establish first and last values. High and low retain the extrema. OHLCV sums volume and scalar series sum values using exact decimal arithmetic. Counts, bounds and the last value are available to chart clients.

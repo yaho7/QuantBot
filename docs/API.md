@@ -30,11 +30,25 @@ The browser API is rooted at `/api`. Agent routes use `/api/agent`. Browser requ
 | `/admin/diagnostics` | Database and WAL sizes, process counters and effective Agent/telemetry settings |
 | `/events` | Subscribe to strategy/topic invalidations |
 
+## Trading monitor
+
+These read-only GETs use the same administrator cookie as the strategy pages. See [OpenAPI](openapi.json) and [trading semantics](TRADING.md). Agent and Sandbox tokens do not provide browser access.
+
+| Path under /api | Response |
+| --- | --- |
+| /monitor/status | Map keyed by strategy ID with equity availability and a reported error flag. Use the strategy inventory for presence. |
+| /monitor/activity | Up to 50 recent standard risk, alert, log and signal records. The UI queries trading events and command history separately. |
+| /trading/accounts | Sources, selection, exclusions and totals grouped by environment and currency. selected is a zero-based source index or −1. Only current accounts enter totals. |
+| /trading/curve | Specify environment and currency. hours accepts 1, 24 (default), 168 or 720. The response contains cohort, accounts, resolutionMs and points. |
+| /trading/feed | view=events (default), resources or fills. Returns rows, more and optional quality distributions for this page. |
+
+Feed filters are exact matches on strategyId, environment, account, semantic, status, symbol, instrument, order and trace. UTC millisecond bounds are `from` inclusive and `to` exclusive. Events use occurrence time and resources use observation time. Results are newest first. Use limit 1–200 (default 50) and offset 0–100000 (default 0). New arrivals can shift offsets between calls. For reproducible reconciliation use stable IDs and a fixed time window.
+
 ## Browser events
 
 Open an authenticated `EventSource('/api/events')` and listen for the `change` event. Each event contains a `changes` array of `{strategyId, topic}` objects or `{"reset":true}`.
 
-The five topics are `status`, `telemetry`, `controls`, `commands` and `alerts`. The browser invalidates only the affected query keys. Command changes also invalidate the desired state shown with the control. A reset asks the browser to refresh active queries after connecting or falling behind.
+The topics are `status`, `telemetry`, `trading`, `controls`, `commands` and `alerts`. The browser invalidates only the affected query keys. Command changes also invalidate the desired state shown with the control. A reset asks the browser to refresh active queries after connecting or falling behind.
 
 The service publishes invalidations after commit, coalesces updates every 125 ms, and applies fixed subscriber and backlog limits. SSE carries strategy IDs and topics. The authenticated query routes return data. Session validity is rechecked at each 15-second heartbeat.
 

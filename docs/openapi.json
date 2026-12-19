@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "QuantBot Agent API",
-    "version": "3.1.1",
-    "description": "The version field identifies the QuantBot release. Agent paths are unversioned."
+    "title": "QuantBot Agent and monitoring API",
+    "version": "3.1.5",
+    "description": "The version identifies the QuantBot release. Agent routes use Bearer credentials. Monitoring reads use a browser session. Trading semantics have their own version."
   },
   "security": [
     {
@@ -27,7 +27,65 @@
         },
         "responses": {
           "201": {
-            "description": "Accepted"
+            "description": "Verify mode and identity before publishing. Times are Unix seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "strategyId": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "paper",
+                        "live"
+                      ]
+                    },
+                    "instanceId": {
+                      "type": "string"
+                    },
+                    "bootId": {
+                      "type": "string"
+                    },
+                    "session": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "executor": {
+                      "type": "boolean"
+                    },
+                    "expiresAt": {
+                      "type": "integer"
+                    },
+                    "renewAt": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "lastSeen": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "strategyId",
+                    "instanceId",
+                    "bootId",
+                    "mode",
+                    "session",
+                    "revision",
+                    "expiresAt",
+                    "renewAt",
+                    "executor",
+                    "lastSeen"
+                  ]
+                }
+              }
+            }
           },
           "default": {
             "description": "See AGENT_PROTOCOL.md for error and retry behavior"
@@ -64,7 +122,29 @@
         },
         "responses": {
           "200": {
-            "description": "Accepted"
+            "description": "Committed revision and resource checkpoints.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "resourceRevisions": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "required": [
+                    "revision",
+                    "resourceRevisions"
+                  ]
+                }
+              }
+            }
           },
           "409": {
             "description": "An online publisher already owns the registry (registry_in_use), or the submitted revision is stale"
@@ -141,7 +221,8 @@
           "default": {
             "description": "See AGENT_PROTOCOL.md for error and retry behavior"
           }
-        }
+        },
+        "description": "Trading v1 event values use the declared semantic in trading.json. Preserve IDs across boots. For a correction, send a new record ID and higher fill version."
       }
     },
     "/api/agent/resources/{type}": {
@@ -296,6 +377,460 @@
           }
         }
       }
+    },
+    "/api/agent/schemas/trading.json": {
+      "get": {
+        "summary": "Fetch trading v1 value definitions by semantic",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "JSON Schema 2020-12",
+            "content": {
+              "application/schema+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/monitor/status": {
+      "get": {
+        "summary": "Read strategy status and equity availability",
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read strategy status and equity availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "equity": {
+                        "type": "boolean"
+                      },
+                      "error": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "equity",
+                      "error"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An active administrator session is required"
+          }
+        }
+      }
+    },
+    "/api/monitor/activity": {
+      "get": {
+        "summary": "Read up to 50 recent standard risk, alert, signal and log records",
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read up to 50 recent standard risk, alert, signal and log records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "strategyId": {
+                        "type": "string"
+                      },
+                      "instanceId": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "observedAt": {
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "data": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An active administrator session is required"
+          }
+        }
+      }
+    },
+    "/api/trading/accounts": {
+      "get": {
+        "summary": "Group account snapshots and sum current balances",
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Group account snapshots and sum current balances",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accounts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Account"
+                      }
+                    },
+                    "totals": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Total"
+                      }
+                    },
+                    "excluded": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "accounts",
+                    "totals",
+                    "excluded"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An active administrator session is required"
+          },
+          "413": {
+            "description": "More than 2000 sources"
+          }
+        }
+      }
+    },
+    "/api/trading/curve": {
+      "get": {
+        "summary": "Read common equity closes for the current reporting cohort",
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "environment",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "paper",
+                "live"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "currency",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9]{2,9}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                24,
+                168,
+                720
+              ],
+              "default": 24
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read common equity closes for the current reporting cohort",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cohort": {
+                      "type": "string"
+                    },
+                    "accounts": {
+                      "type": "integer"
+                    },
+                    "resolutionMs": {
+                      "type": "integer"
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "integer"
+                          },
+                          "equity": {
+                            "type": "string"
+                          },
+                          "change": {
+                            "type": "string"
+                          },
+                          "drawdownPct": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "equity",
+                          "change"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "cohort",
+                    "accounts",
+                    "resolutionMs",
+                    "points"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An active administrator session is required"
+          },
+          "400": {
+            "description": "Invalid group or range"
+          },
+          "404": {
+            "description": "No current group"
+          },
+          "413": {
+            "description": "Capacity exceeded (64 accounts or 2000 sources)"
+          }
+        }
+      }
+    },
+    "/api/trading/feed": {
+      "get": {
+        "summary": "Read resource snapshots, event history or latest fill versions",
+        "security": [
+          {
+            "BrowserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "resources",
+                "events",
+                "fills"
+              ],
+              "default": "events"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "paper",
+                "live"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "strategyId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "semantic",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instrument",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trace",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Inclusive UTC milliseconds"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Exclusive UTC milliseconds"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read resource snapshots, event history or latest fill versions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TradingRow"
+                      }
+                    },
+                    "more": {
+                      "type": "boolean"
+                    },
+                    "quality": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Quality"
+                      }
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "more"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "An active administrator session is required"
+          },
+          "400": {
+            "description": "Unsupported view or invalid range"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -304,6 +839,236 @@
         "type": "http",
         "scheme": "bearer",
         "description": "Agent credential for session creation. Session Bearer for subsequent calls."
+      },
+      "BrowserSession": {
+        "type": "apiKey",
+        "name": "qb_session",
+        "in": "cookie"
+      }
+    },
+    "schemas": {
+      "TradingRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "strategyId": {
+            "type": "string"
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "instanceId": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "paper",
+              "live"
+            ]
+          },
+          "semantic": {
+            "type": "string"
+          },
+          "observedAt": {
+            "type": "integer"
+          },
+          "receivedAt": {
+            "type": "integer"
+          },
+          "occurredAt": {
+            "type": "integer"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "value": {
+            "type": "object",
+            "description": "Validate against the named semantic in trading.json."
+          },
+          "associations": {
+            "$ref": "../internal/server/schemas/agent.json#/$defs/associations"
+          },
+          "quality": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "strategyId",
+          "strategy",
+          "instanceId",
+          "environment",
+          "semantic",
+          "observedAt",
+          "receivedAt",
+          "stale",
+          "value",
+          "associations"
+        ]
+      },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "environment": {
+            "type": "string",
+            "enum": [
+              "paper",
+              "live"
+            ]
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "current",
+              "stale",
+              "no_primary",
+              "source_conflict",
+              "identity_conflict",
+              "incomplete"
+            ]
+          },
+          "selected": {
+            "type": "integer",
+            "minimum": -1,
+            "description": "Index of the selected source, or -1. Only current groups count."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradingRow"
+            }
+          }
+        },
+        "required": [
+          "environment",
+          "accountId",
+          "status",
+          "selected",
+          "sources"
+        ]
+      },
+      "Total": {
+        "type": "object",
+        "properties": {
+          "environment": {
+            "type": "string",
+            "enum": [
+              "paper",
+              "live"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "cohort": {
+            "type": "string"
+          },
+          "equity": {
+            "type": "string"
+          },
+          "cash": {
+            "type": "string"
+          },
+          "buyingPower": {
+            "type": "string"
+          },
+          "dailyPnl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "environment",
+          "currency",
+          "count",
+          "cohort",
+          "equity"
+        ]
+      },
+      "Distribution": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "mean": {
+            "type": "string"
+          },
+          "median": {
+            "type": "string"
+          },
+          "p90": {
+            "type": "string"
+          },
+          "p95": {
+            "type": "string"
+          },
+          "p99": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "count",
+          "mean",
+          "median",
+          "p90",
+          "p95",
+          "p99",
+          "values"
+        ]
+      },
+      "Quality": {
+        "type": "object",
+        "properties": {
+          "strategyId": {
+            "type": "string"
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "paper",
+              "live"
+            ]
+          },
+          "instrument": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "measures": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Distribution"
+            }
+          }
+        }
       }
     }
   }

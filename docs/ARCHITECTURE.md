@@ -2,6 +2,10 @@
 
 Release evidence is in the [acceptance matrix](ACCEPTANCE.md). The previous product baseline is commit `9f96182`.
 
+## Current trading data flow
+
+The optional [trading profile](TRADING.md) extends the Agent registry. The current publisher sends snapshots to the existing resource store, durable events to control.db and equity series to metrics.db. Authenticated [browser projections](API.md#trading-monitor) join explicit identifiers. The overview uses fleet summaries and grouped balances to avoid downloading every strategy's full telemetry. The workbench and admin share trusted controls and [Rhea components](SHADCN_UI.md). An installed theme remains confined to the workbench bridge.
+
 ## Runtime
 
 One Go process serves JSON over HTTP, Agent long polling, authenticated browser SSE, and embedded Vite assets. Chi groups routes by browser, administrator, Agent, and Sandbox authority. Business modules call Go functions in the same process. The application does not host strategy code, hold broker credentials, or implement a broker adapter.
@@ -45,7 +49,7 @@ Every browser mutation requires a same-origin request and, after login, CSRF pro
 | Agent session | `GET /agent/commands`, `POST /agent/commands/{id}/{claim,result}` | Bounded long poll, unique permit and receipt |
 | Sandbox | `/agent/sandbox/{id}/*` | Same Agent protocol with expiring credentials and a separate bounded runtime |
 
-The workbench owns `/`, `/strategies`, `/strategies/:id`, `/controls`, `/activity`, and `/alerts`. The strategy detail places controls before charts and holdings. The separate admin shell owns `/admin/{dashboard,strategies,integration,notifications,themes,storage,audit,security,settings}`. The mobile admin sidebar is a drawer. Theme packages affect only the workbench. Full frontend themes use an opaque-origin sandbox and a narrow, versioned host bridge. The host owns all credentialed requests and the trusted control dialog. Declarative themes configure allowlisted tokens and layout. Immutable installation revisions allow atomic activation and rollback. Classic is always available.
+The workbench owns `/`, `/accounts`, `/strategies`, `/strategies/:id`, `/orders` and `/controls`. The separate admin shell owns the dashboard, hosts, activity, alerts, strategy integration, notifications, themes, storage, audit, security and settings under `/admin`. The mobile admin sidebar is a drawer. Full frontend themes use an opaque-origin sandbox and a versioned host bridge. The host owns credentialed requests and the trusted control dialog. Classical is always available.
 
 SSE broadcasts compact strategy/topic invalidations only after commit. Bound both subscribers and the event buffer. Slow consumers receive a refresh signal or reconnect. The browser invalidates affected query keys. Agent long polling periodically rereads committed state and treats notifications as a wakeup.
 
@@ -63,8 +67,8 @@ No upstream code or assets were copied during this review. Record file-level sou
 | --- | --- | --- |
 | Chi, go-sqlite3, sqlc, Go x/crypto | Routing, embedded SQLite, generated typed SQL, password hashing | MIT, MIT with SQLite public domain, MIT, BSD-3-Clause |
 | React, Vite, Tailwind CSS, React Router, TanStack Query | UI, build, styling, routes, query cache | MIT |
-| Astryx Core and Neutral 0.7.16, StyleX 0.19 | Accessible controls and responsive layout. QuantBot maps the theme to its existing palettes; dashboard, detail and settings templates guide layout only. | MIT; [Astryx notice](licenses/astryx.txt). |
-| TypeScript, Lucide, uPlot, Lightweight Charts | Type checking, icons, time series and financial charts | Apache-2.0, ISC with inherited MIT attribution, MIT, Apache-2.0 with NOTICE. Redistributed runtime notices are in [licenses](licenses); candlestick charts display the TradingView link. |
+| shadcn/ui Base Rhea, Base UI, Inter | Shared accessible components and typography for the host and optional Lyra theme | MIT for the UI libraries, SIL OFL for [Inter](licenses/inter.txt) |
+| TypeScript, Lucide, Recharts | Type checking, icons, time series and financial charts | Apache-2.0, ISC and MIT, MIT. See [interface notes](SHADCN_UI.md). |
 | santhosh-tekuri/jsonschema v6 | Compile the same JSON Schema distributed to Agent developers and used for server-side validation | Apache-2.0 |
 | tx7do/go-utils/notify | Telegram delivery plus signed Feishu/Lark, WeCom and DingTalk webhooks | MIT. QuantBot validates send destinations and platform receipts. |
 | dnd-kit, Sonner, Zod, Playwright | Accessible reordering, notifications, validation, browser testing | MIT, MIT, MIT, Apache-2.0 |
