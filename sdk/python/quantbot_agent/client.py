@@ -15,6 +15,10 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 log = logging.getLogger(__name__)
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 
 
 def now_ms():
@@ -77,6 +81,7 @@ class Agent:
             self.endpoint += "/api/agent"
         self.expected = config.get("strategy_id")
         self.token = config["token"]
+        self.user_agent = str(config.get("user_agent") or DEFAULT_USER_AGENT).strip()
         self.interval = int(config.get("heartbeat_seconds", 3))
         if (
             not self.token
@@ -160,6 +165,8 @@ class Agent:
         headers = {
             "Authorization": "Bearer " + (credential or self.session),
             "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": self.user_agent,
         }
         if key:
             headers["Idempotency-Key"] = key
