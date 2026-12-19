@@ -32,12 +32,11 @@ func main() {
 var fixture []byte
 
 type localConfig struct {
-	Endpoint   string `json:"endpoint"`
-	Token      string `json:"-"`
-	Instance   string `json:"instance_name"`
-	StrategyID string `json:"strategy_id"`
-	Heartbeat  int    `json:"heartbeat_seconds"`
-	Policy     string `json:"disconnect_policy"`
+	Endpoint  string `json:"endpoint"`
+	Token     string `json:"-"`
+	Instance  string `json:"instance_name"`
+	Heartbeat int    `json:"heartbeat_seconds"`
+	Policy    string `json:"disconnect_policy"`
 }
 
 func loadConfig() (localConfig, error) {
@@ -99,9 +98,6 @@ func run(control bool) error {
 	session, err := client.Connect(ctx)
 	if err != nil {
 		return err
-	}
-	if cfg.StrategyID != "" && session.StrategyID != cfg.StrategyID {
-		return errors.New("session strategy does not match strategy_id in quantbot.json")
 	}
 	request := func(method, path string, body, output any) error {
 		return client.Do(ctx, method, path, body, output)

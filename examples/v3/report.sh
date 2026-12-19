@@ -25,7 +25,6 @@ instance="$(read_config '
   (if .instance_name == null then "" else .instance_name end) |
   strings | select(. == "" or test("^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$"))
 ' 'instance_name must be a stable instance ID when set in quantbot.json')"
-strategy="$(read_config '(.strategy_id // "") | strings' 'strategy_id must be a string')"
 interval="$(read_config '
   (if has("heartbeat_seconds") then .heartbeat_seconds else 3 end) |
   numbers | select(. == floor and . >= 1 and . <= 15)
@@ -57,11 +56,6 @@ identity="$(jq -nc --arg instance "$instance" --arg boot "$boot" '
 ')"
 connect() {
   call POST /session "$token" --json "$identity" || return
-  if [[ -n "$strategy" && "$(jq -r '.strategyId // empty' <<<"$result")" != "$strategy" ]]; then
-    echo "Session strategy does not match strategy_id in quantbot.json" >&2
-    status=400
-    return 1
-  fi
   bearer="$(jq -er .session <<<"$result")"
   renew_at="$(jq -r '.renewAt // 0' <<<"$result")"
 }

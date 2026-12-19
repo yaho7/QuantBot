@@ -29,7 +29,6 @@ export function agentPrompt(origin: string, endpoint: string, strategy?: Strateg
     endpoint,
     key: connection?.key ?? "",
     token: connection?.sandboxToken ?? "",
-    strategy_id: production ? strategy?.id ?? "" : "",
     heartbeat_seconds: defaultHeartbeatSeconds,
     disconnect_policy: "continue",
   }, null, 2) + "\n```";
@@ -64,7 +63,7 @@ ${strategy ? "目标策略：" + JSON.stringify({ id: strategy.id, name: strateg
 
 ${configuration}
 
-token 用于 POST /session 的 Bearer。key 是凭证 ID。endpoint 填写纯 URL。如果填写了 strategy_id，验证它与会话返回值一致。endpoint 只有域名时追加 /api/agent。完整的 Agent 或沙盒地址直接追加 /session 等相对路径。使用策略程序可访问的 HTTP 或 HTTPS 地址，公网优先用 HTTPS。
+token 用于 POST /session 的 Bearer。key 是凭证 ID。endpoint 填写纯 URL。无需配置或绑定 strategy_id，QuantBot 会根据 Token 在 POST /session 自动识别目标策略。endpoint 只有域名时追加 /api/agent。完整的 Agent 或沙盒地址直接追加 /session 等相对路径。使用策略程序可访问的 HTTP 或 HTTPS 地址，公网优先用 HTTPS。
 
 ${references}
 
@@ -93,7 +92,7 @@ ${target}Read quantbot.json from the strategy's local working directory at start
 
 ${configuration}
 
-Use token as the Bearer credential for POST /session. The key field stores the credential ID for reference. Keep endpoint as a plain URL. If strategy_id is set, verify it against the session response before sending data. An endpoint containing only the origin gets /api/agent appended. Preserve a full Agent or Sandbox endpoint and append relative routes (such as /session). Use an HTTP or HTTPS origin reachable by the strategy. Prefer HTTPS over public networks.
+Use token as the Bearer credential for POST /session. The key field stores the credential ID for reference. Keep endpoint as a plain URL. Do not configure or bind strategy_id; QuantBot resolves the target strategy from the token on POST /session. An endpoint containing only the origin gets /api/agent appended. Preserve a full Agent or Sandbox endpoint and append relative routes (such as /session). Use an HTTP or HTTPS origin reachable by the strategy. Prefer HTTPS over public networks.
 The default heartbeat_seconds is ${defaultHeartbeatSeconds}. disconnect_policy "continue" keeps the local strategy, risk checks and exits on their existing schedule while QuantBot is disconnected. Do not accept remote commands during a disconnect or replay outcomes already executed.
 
 ${references}

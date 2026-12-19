@@ -15,7 +15,6 @@ class TransportTest(unittest.TestCase):
         self.config = {
             "endpoint": "http://localhost:1",
             "token": "test",
-            "strategy_id": "s",
         }
         self.client = self.open()
 
@@ -202,6 +201,54 @@ class TransportTest(unittest.TestCase):
         agent._connect()
         self.assertEqual(agent.session, "456")
         self.assertEqual(agent.resources["positions"], 7)
+
+    def test_connect_does_not_bind_strategy_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = Path(tmp) / "shared.sqlite"
+            first = Agent(
+                {"endpoint": "http://localhost:1", "token": "t1", "strategy_id": "stale"},
+                [],
+                journal,
+            )
+            self.addCleanup(first.close)
+            first._http = Mock(
+                side_effect=[
+                    {
+                        "session": "s1",
+                        "instanceId": "i1",
+                        "mode": "paper",
+                        "strategyId": "strat-a",
+                        "revision": 1,
+                        "expiresAt": time.time() + 300,
+                    },
+                    {"revision": 1, "resourceRevisions": {}},
+                ]
+            )
+            first._connect()
+            self.assertEqual(first.strategy_id, "strat-a")
+            first.close()
+
+            second = Agent(
+                {"endpoint": "http://localhost:1", "token": "t2"},
+                [],
+                journal,
+            )
+            self.addCleanup(second.close)
+            second._http = Mock(
+                side_effect=[
+                    {
+                        "session": "s2",
+                        "instanceId": "i2",
+                        "mode": "paper",
+                        "strategyId": "strat-b",
+                        "revision": 1,
+                        "expiresAt": time.time() + 300,
+                    },
+                    {"revision": 1, "resourceRevisions": {}},
+                ]
+            )
+            second._connect()
+            self.assertEqual(second.strategy_id, "strat-b")
 
     def test_patch_order(self):
         agent = self.client

@@ -73,7 +73,6 @@ class PaperTest(unittest.TestCase):
         config = {
             "endpoint": origin,
             "token": created["credential"]["token"],
-            "strategy_id": strategy,
         }
         path = "strategies/" + strategy + "/"
         agent = Agent(config, declarations(), tmp.name + "/test.qb-journal")

@@ -79,7 +79,6 @@ class Agent:
             raise ValueError("Use HTTPS or loopback HTTP")
         if not url.path:
             self.endpoint += "/api/agent"
-        self.expected = config.get("strategy_id")
         self.token = config["token"]
         self.user_agent = str(config.get("user_agent") or DEFAULT_USER_AGENT).strip()
         self.interval = int(config.get("heartbeat_seconds", 3))
@@ -122,8 +121,6 @@ class Agent:
         """)
         self._bind("endpoint", self.endpoint)
         self._bind("mode", mode)
-        if self.expected:
-            self._bind("strategy", self.expected)
         with self.db:
             for cid, body in self.db.execute(
                 "SELECT id,receipt FROM commands WHERE phase NOT IN ('done','review')"
@@ -199,11 +196,8 @@ class Agent:
         identity = self._http(
             "POST", "session", {"bootId": self.boot}, credential=self.token
         )
-        if identity["mode"] != self.mode or (
-            self.expected and self.expected != identity["strategyId"]
-        ):
-            raise ProtocolError("unexpected_strategy_or_mode")
-        self._bind("strategy", identity["strategyId"])
+        if identity["mode"] != self.mode:
+            raise ProtocolError("unexpected_mode")
         self.strategy_id = identity["strategyId"]
         self.instance_id = identity["instanceId"]
         self.session = identity["session"]

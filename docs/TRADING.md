@@ -10,7 +10,7 @@ Use a separate data directory. From the repository root, start the embedded UI a
 QB_DATA_DIR="$(mktemp -d)" QB_LISTEN=127.0.0.1:8888 go run ./cmd/quantbot serve
 ```
 
-Open [the local console](http://127.0.0.1:8888), initialize the administrator and create a **paper** strategy in Administration → Strategies. In another terminal at the repository root, save its [local configuration](INTEGRATION.md#local-agent-configuration) in a private directory as `quantbot.json`. Provide the endpoint, strategy_id and Token from the API dialog. The replay uses a normal paper strategy credential with control, report and command scopes. A temporary Sandbox key belongs to the separate protocol test.
+Open [the local console](http://127.0.0.1:8888), initialize the administrator and create a **paper** strategy in Administration → Strategies. In another terminal at the repository root, save its [local configuration](INTEGRATION.md#local-agent-configuration) in a private directory as `quantbot.json`. Provide the endpoint, optional key and Token from the API dialog. The replay uses a normal paper strategy credential with control, report and command scopes. A temporary Sandbox key belongs to the separate protocol test.
 
 ```sh
 repo="$PWD"
@@ -77,7 +77,7 @@ Submit the following record inside a declared events request. Each fill has its 
 
 ## Optional Python client
 
-Use the repository package on PYTHONPATH as above, or run `python3 -m pip install ./sdk/python` in a virtual environment. The [client](../sdk/python/quantbot_agent/client.py) uses the Python 3.9+ standard library, POSIX file permissions and SQLite. No broker or strategy framework is required. Use one private journal per endpoint, mode and strategy and one running writer per journal. Prefer a trusted local disk. Set strategy_id and keep the default paper mode for testing.
+Use the repository package on PYTHONPATH as above, or run `python3 -m pip install ./sdk/python` in a virtual environment. The [client](../sdk/python/quantbot_agent/client.py) uses the Python 3.9+ standard library, POSIX file permissions and SQLite. No broker or strategy framework is required. Use one private journal per endpoint and mode, with one running writer per journal. Prefer a trusted local disk and keep the default paper mode for testing.
 
 ```python
 import json

@@ -48,8 +48,6 @@ def load_config():
         raise SystemExit("heartbeat_seconds must be an integer from 1 to 15")
     if config.get("disconnect_policy", "continue") != "continue":
         raise SystemExit("The demo supports only disconnect_policy 'continue'")
-    if not isinstance(config.get("strategy_id", ""), str):
-        raise SystemExit("strategy_id must be a string")
     return config, f"{url.scheme}://{url.netloc}{path}", token, instance, heartbeat
 
 
@@ -87,10 +85,7 @@ def main():
         identity["instanceId"] = instance
 
     def connect():
-        result = call("POST", "/session", token, identity)
-        if config.get("strategy_id") and result["strategyId"] != config["strategy_id"]:
-            raise SystemExit("Session strategy does not match strategy_id in quantbot.json")
-        return result
+        return call("POST", "/session", token, identity)
 
     session = connect()
 

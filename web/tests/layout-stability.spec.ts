@@ -502,9 +502,10 @@ test("strategy API dialog creates, reveals and replaces tokens and opens the sha
     (window as Window & { qbTestCopy?: string }).qbTestCopy,
   ));
   await expect.poll(readSandboxConfig).toMatchObject({
-    endpoint: firstEndpoint, token: await testToken.innerText(), strategy_id: "", heartbeat_seconds: 3,
+    endpoint: firstEndpoint, token: await testToken.innerText(), heartbeat_seconds: 3,
   });
   expect(await readSandboxConfig()).not.toHaveProperty("secret");
+  expect(await readSandboxConfig()).not.toHaveProperty("strategy_id");
   await dialog.getByRole("button", { name: "结束测试", exact: true }).click();
   await dialog.getByRole("button", { name: "结束测试", exact: true }).click();
   await dialog.getByRole("button", { name: "开启测试" }).click();

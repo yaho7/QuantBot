@@ -47,7 +47,6 @@ Save [`examples/v3/quantbot.example.json`](../examples/v3/quantbot.example.json)
   "endpoint": "https://quantbot.example.com/api/agent",
   "key": "",
   "token": "",
-  "strategy_id": "",
   "heartbeat_seconds": 3,
   "disconnect_policy": "continue"
 }
@@ -56,9 +55,9 @@ Save [`examples/v3/quantbot.example.json`](../examples/v3/quantbot.example.json)
 - `endpoint` is a plain HTTP or HTTPS URL. An origin gets `/api/agent` appended.
   A complete Agent or Sandbox endpoint is used as written.
 - `key` stores the optional credential ID. `token` holds the required Agent Token
-  used as Bearer for the session exchange. Keep the returned session in memory.
-- `strategy_id` optionally checks the strategy ID from the session. Leave it
-  empty for the shared Sandbox.
+  used as Bearer for the session exchange. QuantBot identifies the target
+  strategy directly from `token` on `POST /session`—do not bind `strategy_id`.
+  Keep the returned session in memory.
 - `heartbeat_seconds` defaults to 3. The examples accept intervals from 1 to 15
   seconds. The server marks the Agent offline after 45 seconds without a heartbeat.
 - `disconnect_policy: "continue"`: the strategy keeps its local logic, risk
