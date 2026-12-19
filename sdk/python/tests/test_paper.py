@@ -80,6 +80,15 @@ class PaperTest(unittest.TestCase):
         wait(lambda: request("trading/feed?view=fills")["rows"])
         self.assertEqual(request("trading/accounts")["totals"][0]["equity"], "10000")
 
+        positions = "trading/feed?view=resources&semantic=strategy_position"
+        wait(lambda: request(positions)["rows"])
+        self.assertEqual(
+            request(positions)["rows"][0]["value"]["market_value"], "200.04"
+        )
+        self.assertEqual(
+            request("trading/accounts")["totals"][0]["buyingPower"], "9799.96"
+        )
+
         def submit(control, value=None, confirm=False):
             # A successful receipt is independent of fresh observed availability.
             wait(
@@ -113,6 +122,14 @@ class PaperTest(unittest.TestCase):
             request("trading/feed?view=fills")["rows"][0]["quality"]["bps"],
             "2.94117647",
         )
+        self.assertEqual(
+            request("trading/feed?semantic=order_event&status=cancelled")["rows"][0][
+                "value"
+            ]["filled_quantity"],
+            "2",
+        )
+        wait(lambda: not request(positions)["rows"])
+        wait(lambda: request("trading/accounts")["totals"][0]["equity"] == "10003.9")
         self.assertIsNone(agent.last_error)
         agent.close()
         replacement = Agent(config, declarations(), tmp.name + "/test.qb-journal")

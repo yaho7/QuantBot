@@ -177,6 +177,7 @@ class PaperMonitor:
                         "message": "No allocated paper position",
                     }
                 self.exit("Confirmed paper close", grant["id"])
+                self.publish_resources((self.tick - 1) % 30, refresh=True)
             elif key == "limit":
                 self.limit = grant["input"]
             else:
@@ -253,6 +254,18 @@ class PaperMonitor:
         self.event("fill", data, **links)
 
     def exit(self, reason, command_id=None):
+        if self.order and self.order["status"] == "partially_filled":
+            # End the unfilled part of the simulated entry before reporting the exit.
+            self.event(
+                "order_event",
+                {
+                    **self.order,
+                    "status": "cancelled",
+                    "raw_status": "paper remainder cancelled",
+                },
+                order_id=self.order["order_id"],
+                command_id=command_id,
+            )
         self.event(
             "decision",
             {
@@ -327,15 +340,18 @@ class PaperMonitor:
                 )
             self.last = start
 
-    def publish_resources(self, phase):
+    def publish_resources(self, phase, *, refresh=False):
         agent = self.client
         equity = str(Decimal(10000) + self.realized)
+        market_value = self.quantity * Decimal("100.02")
+        cash = str(Decimal(equity) - market_value)
         position = {
             "account_id": ACCOUNT.account_id,
             **INVERSE,
             "position_id": "allocated-1",
             "direction": "long",
             "quantity": str(self.quantity),
+            "market_value": str(market_value),
             "average_cost": "100.02",
             "price": "100.02",
             "reason": "Paper replay",
@@ -355,7 +371,7 @@ class PaperMonitor:
                 else [],
             )
 
-        if phase % 5 == 0:
+        if refresh or phase % 5 == 0:
             agent.snapshot(
                 "instrument",
                 [{"id": i["instrument_id"], "value": i} for i in (STOCK, INVERSE)],
@@ -365,7 +381,9 @@ class PaperMonitor:
                 [
                     ACCOUNT.item(
                         equity=equity,
-                        cash=str(Decimal(equity) - self.quantity * Decimal("100.02")),
+                        cash=cash,
+                        buying_power=cash,  # This simulation has no margin.
+                        market_value=str(market_value),
                         broker_status="connected",
                         daily_pnl=str(self.realized),
                         risk_status="normal",
