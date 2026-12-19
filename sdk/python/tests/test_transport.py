@@ -22,6 +22,7 @@ class TransportTest(unittest.TestCase):
     def open(self):
         agent = Agent(self.config, [], self.path, capacity=2)
         agent.strategy_id = "s"
+        agent.instance_id = "instance"
         agent.revision = 1
         self.addCleanup(agent.close)
         return agent
@@ -52,7 +53,7 @@ class TransportTest(unittest.TestCase):
         agent.handlers["close"] = handler
         agent._http = Mock(
             side_effect=[
-                [{"id": "one", "controlId": "close"}],
+                [self.poll()],
                 ProtocolError("transport", True),
                 ProtocolError("claim_reconciliation_required"),
             ]
@@ -67,13 +68,22 @@ class TransportTest(unittest.TestCase):
         handler.assert_not_called()
         self.assertEqual(agent.unresolved(), ["one"])
 
+    def poll(self):
+        command = self.grant()
+        del command["permit"]
+        command["status"] = "pending"
+        return command
+
     def grant(self):
         return {
             "id": "one",
             "strategyId": "s",
+            "instanceId": "instance",
+            "input": {"quantity": "1"},
             "bootId": self.client.boot,
             "revision": 1,
             "controlId": "close",
+            "command": "close",
             "deadline": now_ms() + 5000,
             "status": "executing",
             "permit": "a" * 32,
@@ -85,7 +95,7 @@ class TransportTest(unittest.TestCase):
         agent.handlers["close"] = handler
         agent._http = Mock(
             side_effect=[
-                [{"id": "one", "controlId": "close"}],
+                [self.poll()],
                 self.grant(),
                 ProtocolError("transport", True),
                 {},
@@ -99,13 +109,63 @@ class TransportTest(unittest.TestCase):
         handler.assert_called_once()
         self.assertNotIn("permit", handler.call_args.args[0])
 
+    def test_changed_grant_after_retry(self):
+        agent = self.client
+        handler = Mock()
+        agent.handlers.update(close=handler, other=handler)
+        for i, change in enumerate(
+            [
+                {"input": {"quantity": "100"}},
+                {"controlId": "other"},
+                {"command": "other"},
+                {"instanceId": "peer"},
+                {"bootId": "old"},
+                {"revision": 2},
+            ]
+        ):
+            key = str(i)
+            agent._http = Mock(
+                side_effect=[
+                    [{**self.poll(), "id": key}],
+                    ProtocolError("transport", True),
+                    {**self.grant(), "id": key, **change},
+                ]
+            )
+            with self.assertRaises(ProtocolError):
+                agent._commands()
+            agent._commands()
+            self.assertIn(key, agent.unresolved())
+            self.assertEqual(agent.last_error, "invalid_grant")
+        handler.assert_not_called()
+
+    def test_rejected_receipt_keeps_evidence_and_releases_poller(self):
+        agent = self.client
+        handler = Mock(return_value={"status": "succeeded"})
+        agent.handlers["close"] = handler
+        agent._http = Mock(
+            side_effect=[
+                [self.poll()],
+                self.grant(),
+                ProtocolError("receipt_conflict"),
+                [self.poll()],
+            ]
+        )
+        for _ in range(3):
+            agent._commands()
+        self.assertEqual(agent.unresolved(), ["one"])
+        body = agent.db.execute("SELECT receipt FROM commands").fetchone()[0]
+        self.assertNotIn("permit", body)
+        self.assertIn("succeeded", body)
+        self.assertEqual(agent._http.call_args.args[0], "GET")
+        handler.assert_called_once()
+
     def test_expiry_and_restart(self):
         agent = self.client
         handler = Mock()
         agent.handlers["close"] = handler
         agent._http = Mock(
             side_effect=[
-                [{"id": "one", "controlId": "close"}],
+                [self.poll()],
                 {**self.grant(), "deadline": 1},
             ]
         )
@@ -114,11 +174,15 @@ class TransportTest(unittest.TestCase):
         agent.close()
         restarted = self.open()
         self.assertEqual(restarted.unresolved(), ["one"])
+        evidence = restarted.db.execute("SELECT receipt FROM commands").fetchone()[0]
+        self.assertIn("failed", evidence)
+        self.assertNotIn("permit", evidence)
 
     def test_mode_and_refresh(self):
         agent = self.client
         s = {
             "session": "123",
+            "instanceId": "instance",
             "mode": "live",
             "strategyId": "s",
             "revision": 1,

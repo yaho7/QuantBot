@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import random
+import re
 import sqlite3
 import threading
 import time
@@ -22,6 +23,24 @@ def now_ms():
 
 def _encode(value):
     return json.dumps(value, allow_nan=False, separators=(",", ":"), sort_keys=True)
+
+
+def _intent(command):
+    # Claim starts a fresh execution deadline. Only compare immutable fields.
+    return _encode(
+        {
+            key: command[key]
+            for key in (
+                "id",
+                "strategyId",
+                "instanceId",
+                "bootId",
+                "revision",
+                "controlId",
+                "input",
+            )
+        }
+    )
 
 
 class ProtocolError(Exception):
@@ -68,6 +87,9 @@ class Agent:
             raise ValueError("Invalid configuration")
         self.mode, self.capacity = mode, capacity
         self.capabilities = json.loads(_encode(capabilities))
+        self._dispatch = {
+            cap["id"]: cap.get("command") or cap["id"] for cap in self.capabilities
+        }
         self.boot = uuid.uuid4().hex
         self.session = None
         self.revision = 0
@@ -98,11 +120,21 @@ class Agent:
         if self.expected:
             self._bind("strategy", self.expected)
         with self.db:
-            self.db.execute(
-                "UPDATE commands SET phase='review' WHERE phase NOT IN ('done','review')"
-            )
+            for cid, body in self.db.execute(
+                "SELECT id,receipt FROM commands WHERE phase NOT IN ('done','review')"
+            ).fetchall():
+                self._quarantine(cid, body)
         if self.unresolved():
             log.warning("Prior command requires local reconciliation")
+
+    def _quarantine(self, cid, body=None):
+        # Preserve local evidence, never recover an execution permit across boots.
+        evidence = json.loads(body) if body else {}
+        evidence.pop("permit", None)
+        self.db.execute(
+            "UPDATE commands SET phase='review',receipt=? WHERE id=?",
+            (_encode(evidence), cid),
+        )
 
     def _bind(self, name, value):
         with self._lock, self.db:
@@ -145,6 +177,10 @@ class Agent:
                 code = json.loads(exc.read(8192)).get("code", "http_" + str(exc.code))
             except (ValueError, AttributeError):
                 code = "http_" + str(exc.code)
+            if not isinstance(code, str) or not re.fullmatch(
+                r"[a-z][a-z_0-9]{0,63}", code
+            ):
+                code = "http_" + str(exc.code)
             raise ProtocolError(code, exc.code == 429 or exc.code >= 500) from None
         except (OSError, HTTPException, ValueError):
             raise ProtocolError("transport", True) from None
@@ -162,6 +198,7 @@ class Agent:
             raise ProtocolError("unexpected_strategy_or_mode")
         self._bind("strategy", identity["strategyId"])
         self.strategy_id = identity["strategyId"]
+        self.instance_id = identity["instanceId"]
         self.session = identity["session"]
         if self.revision != identity["revision"] or not self._ready.is_set():
             registration = self._http(
@@ -413,11 +450,20 @@ class Agent:
                 "SELECT id,receipt FROM commands WHERE phase='receipt' LIMIT 1"
             ).fetchone()
             claiming = self.db.execute(
-                "SELECT id,claim_key FROM commands WHERE phase='claiming' LIMIT 1"
+                "SELECT id,claim_key,receipt FROM commands WHERE phase='claiming' LIMIT 1"
             ).fetchone()
         if pending:
             cid, receipt = pending
-            self._http("POST", "commands/" + cid + "/result", json.loads(receipt))
+            try:
+                self._http("POST", "commands/" + cid + "/result", json.loads(receipt))
+            except ProtocolError as exc:
+                if exc.transient or exc.code == "session_expired":
+                    raise
+                with self._lock, self.db:
+                    self._quarantine(cid, receipt)
+                self.last_error = exc.code
+                log.warning("Receipt requires reconciliation: %s", exc.code)
+                return
             with self._lock, self.db:
                 self.db.execute(
                     "UPDATE commands SET phase='done',receipt=NULL WHERE id=?", (cid,)
@@ -429,43 +475,54 @@ class Agent:
         for cmd in self._http("GET", "commands?wait=2"):
             if self._stop.is_set() or cmd["controlId"] not in self.handlers:
                 continue
+            if (
+                not re.fullmatch("[a-zA-Z0-9_-]{1,128}", cmd["id"])
+                or cmd["strategyId"] != self.strategy_id
+                or cmd["instanceId"] != self.instance_id
+                or cmd["bootId"] != self.boot
+                or cmd["revision"] != self.revision
+            ):
+                raise ProtocolError("invalid_target")
+            intent = _intent(cmd)
             key = uuid.uuid4().hex
             with self._lock, self.db:
                 created = self.db.execute(
-                    "INSERT OR IGNORE INTO commands VALUES(?,?,?,'claiming',NULL)",
-                    (cmd["id"], self.boot, key),
+                    "INSERT OR IGNORE INTO commands VALUES(?,?,?,'claiming',?)",
+                    (cmd["id"], self.boot, key, intent),
                 )
             if created.rowcount:
-                self._claim(cmd["id"], key)
+                self._claim(cmd["id"], key, intent)
                 return
         self._stop.wait(0.2)
 
-    def _claim(self, cid, key):
+    def _claim(self, cid, key, intent):
         try:
             grant = self._http("POST", "commands/" + cid + "/claim", key=key)
+            if not isinstance(grant, dict):
+                raise ProtocolError("invalid_grant")
+            permit = grant.pop("permit", None)
+            expected = json.loads(intent)
+            control = expected["controlId"]
+            if (
+                not isinstance(permit, str)
+                or len(permit) != 32
+                or grant.get("status") != "executing"
+                or type(grant.get("deadline")) is not int
+                or not expected.keys() <= grant.keys()
+                or grant.get("command") != self._dispatch.get(control, control)
+                or _intent(grant) != intent
+            ):
+                raise ProtocolError("invalid_grant")
         except ProtocolError as exc:
             if exc.transient or exc.code == "session_expired":
                 raise
             with self._lock, self.db:
-                self.db.execute("UPDATE commands SET phase='review' WHERE id=?", (cid,))
+                self._quarantine(cid, intent)
             self.last_error = exc.code
             log.warning("Claim requires reconciliation: %s", exc.code)
             return
-        permit = grant.pop("permit")
-        if (
-            not permit
-            or len(permit) != 32
-            or grant["strategyId"] != self.strategy_id
-            or grant["id"] != cid
-            or grant["bootId"] != self.boot
-            or grant["status"] != "executing"
-        ):
-            raise ProtocolError("invalid_grant")
         with self._lock, self.db:
-            self.db.execute(
-                "UPDATE commands SET phase='executing',receipt=? WHERE id=?",
-                (_encode({"permit": permit}), cid),
-            )
+            self.db.execute("UPDATE commands SET phase='executing' WHERE id=?", (cid,))
         if (
             self._stop.is_set()
             or now_ms() >= grant["deadline"]
