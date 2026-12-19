@@ -26,12 +26,17 @@ class PaperTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         env = {k: v for k, v in os.environ.items() if not k.startswith("QB_")}
-        process = subprocess.Popen(
-            [os.environ["QB_TEST_BINARY"], "serve"],
-            env={**env, "QB_DATA_DIR": tmp.name + "/data", "QB_LISTEN": address},
-        )
-        self.addCleanup(process.wait, 10)
-        self.addCleanup(process.terminate)
+
+        def serve():
+            process = subprocess.Popen(
+                [os.environ["QB_TEST_BINARY"], "serve"],
+                env={**env, "QB_DATA_DIR": tmp.name + "/data", "QB_LISTEN": address},
+            )
+            self.addCleanup(process.wait, 10)
+            self.addCleanup(process.terminate)
+            return process
+
+        process = serve()
         browser = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
         origin = "http://" + address
         headers = {"Origin": origin, "Content-Type": "application/json"}
@@ -134,7 +139,33 @@ class PaperTest(unittest.TestCase):
         agent.close()
         replacement = Agent(config, declarations(), tmp.name + "/test.qb-journal")
         self.addCleanup(replacement.close)
+        offline = PaperMonitor(replacement)
         replacement.start()
         wait(lambda: replacement.revision == 2)
         self.assertGreater(replacement.resources["account_snapshot"], 0)
         self.assertFalse(replacement.unresolved())
+
+        # While the platform is down, the simulation must still exit locally.
+        process.terminate()
+        process.wait(10)
+        for _ in range(21):
+            offline.step()
+        self.assertEqual(offline.quantity, 0)
+        self.assertEqual(str(offline.realized), "7.80")
+        replacement.close()
+
+        # Restart both sides. Only durable events survive the client restart.
+        serve()
+        recovered = Agent(config, declarations(), tmp.name + "/test.qb-journal")
+        self.addCleanup(recovered.close)
+        recovered.start()
+        wait(lambda: recovered.revision == 3)
+        fills = "trading/feed?view=fills&trace=" + offline.trace
+        wait(lambda: len(request(fills)["rows"]) == 3)
+        rows = request(fills)["rows"]
+        self.assertCountEqual(
+            [row["value"]["side"] for row in rows], ["buy", "buy", "sell"]
+        )
+        self.assertEqual(len({row["value"]["fill_id"] for row in rows}), 3)
+        self.assertEqual(len(request("trading/feed?view=fills")["rows"]), 5)
+        self.assertFalse(recovered.unresolved())
